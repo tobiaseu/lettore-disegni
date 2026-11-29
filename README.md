@@ -1,52 +1,66 @@
-# Lettore di disegni
+# Lettore di disegni · foglio A4
 
-Web app per il prototipo in cartone del lettore di disegni musicale (Design by Components, PoliTo 2026-27, gruppo 6).
+Una pagina web che fa suonare un disegno su foglio A4. Va bene anche un disegno generato da un algoritmo: basta salvarlo come immagine.
 
-La fotocamera del telefono (o di un computer che usa il telefono come webcam) guarda la base dall'alto, raddrizza l'immagine grazie a 4 marker ArUco e suona in tempo reale il foglio A3 e la matrice percussioni 4×16.
+Tutto gira nel browser: non c'è nessun server e niente viene caricato online. Registrazioni e archivio restano nel browser che li ha fatti.
 
-- **App v1**: https://tobiaseu.github.io/lettore-disegni/
-- **App v2 · interfaccia del workshop**: https://tobiaseu.github.io/lettore-disegni/v2.html (misure in [layout-v2.js](layout-v2.js))
-- **App v3 · nuova versione**: https://tobiaseu.github.io/lettore-disegni/v3.html (parte dalla v2, stesse misure in [layout-v2.js](layout-v2.js))
-- **App v4 · fogli A5 sul tappetino verde**: https://tobiaseu.github.io/lettore-disegni/v4.html (misure in [layout-v4.js](layout-v4.js))
-  - **Mixer** (pulsante arancio *Mixer* o tasto `M`): kit Studio, Hip hop, Reggaeton, House, Rap (suoni, EQ, tempo, swing e ritmo d'esempio), canali con volume, tono, riverbero, delay, pan, muto e solo, *slot main* con sorgente, inviluppo, filtro, movimento, EQ e dinamica, preset personali salvabili ed esportabili. Motore in [sound-v4.js](sound-v4.js).
-  - **Accordatura e lettura**: 12 tonalità, 13 scale, fasce uguali o tasti, giri di accordi (le note possono seguirli), casella della matrice da 1/4, 1/8 o 1/16, swing. Letture: *Note* (come prima), *Tratto* (il suono segue il segno: continuo, spessore = volume, un rombo in piedi si divide e si richiude), *Sonograf* (ogni altezza è un oscillatore, il nero decide il volume).
-- **Modello da stampare (A3, al 100%)**: [modello-A3.pdf](modello-A3.pdf) · sorgente [modello.html](modello.html)
-- **Cosa legge la camera**: [schema.html](https://tobiaseu.github.io/lettore-disegni/schema.html)
-- **Misure della base**: tutte in [layout.js](layout.js). Se cambi una misura, ristampa il modello.
+## Come si usa
 
-## Versione 4 (fogli A5 sul tappetino verde)
+1. Apri `index.html`:
+   - con doppio clic (va bene per caricare file);
+   - oppure da un server locale (`python3 -m http.server` nella cartella, poi http://localhost:8000). Serve per usare la camera, che chiede `https` o `localhost`.
+2. Premi **Carica un disegno** e scegli un'immagine (PNG, JPG, SVG…). **Tutta l'immagine è il foglio A4**: niente bordi da riconoscere e niente matrice.
+3. Nel pannello **Suona ed esporta** premi **▶ SUONA**, oppure **REGISTRA UNA PASSATA → MP3**.
 
-Niente base in cartone e niente marker: sul tappetino da taglio verde (A4 in verticale) la matrice sta sopra e il foglio A5 orizzontale sotto. La camera trova i due fogli dai bordi bianchi sul verde, anche se sono un po' storti o tagliati a mano.
+## Come viene letto il foglio
 
-- Foglio A5 210 × 148 mm, letto 202 × 140 (4 mm di margine).
-- Matrice 210 × 52,5 mm (4:1, 16 × 4 caselle quadrate da 13,1 mm): la matrice stampata della v2 stampata al 71%. Una matrice fatta a mano un po' più alta va bene lo stesso.
-- Verso della matrice e allineamento fine delle caselle dalle forme piene (cerchio, triangolo in su, rombo, rettangolo), quindi anche con bordi letti con 1–2 mm di errore.
-- Sfondi chiari (quaderno a quadretti, tavolo bianco): il bordo della carta è dove finisce la parte più chiara tra carta e sfondo.
-- I comandi (START · STOP, RESTART, SPEED, muti) sono sullo schermo, in una colonna accanto al tappetino nel gemello.
+- **Tempo:** il lato lungo del foglio, da sinistra a destra, diviso in 64 colonne. Un'immagine verticale viene girata, così il suo lato alto diventa l'inizio; **Ruota 180°** la capovolge.
+- **Altezza:** in alto le note acute, in basso le gravi.
+- **Strumento:** lo sceglie il colore.
 
-## Versione 2 (workshop)
-Pagina separata [v2.html](v2.html). A sinistra la visione del computer (camera, zone lette, dati tecnici, registro eventi), a destra il prototipo in cartone interattivo, sotto le funzioni del prototipo e le funzioni secondarie.
-- Base 533 × 445: colonna comandi 70 × 325 (SPEED in alto, RESTART, START · STOP in basso), foglio A4, base della matrice alta 95 con dentro la matrice stampata 297 × 74,25, e un binario dei muti largo 36 mm a sinistra del foglio.
-- Muti: sportellini che coprono un bollino colorato (5 colori, in ordine di altezza) o nero (4 percussioni, accanto alla loro riga). Aperto = suona, chiuso = muto. La camera li legge.
-- Destrimano: comandi a destra. Mancino: comandi a sinistra. I marker restano negli stessi posti.
-- Matrice stampata (modello in PDF): striscia di A4 alta 74,25 mm, 16 × 4 caselle quadrate da 18,56 mm, righe dall'alto cerchio (cassa), triangolo (battimani), rombo (charleston), rettangolo (rullante), forme tratteggiate e una barra ogni 4 passi. Una forma colorata di nero suona. Il programma aggancia il modello sulla foto (anche se la striscia è capovolta o spostata di qualche mm) e guarda solo l'interno di ogni forma: un tratto o uno scarabocchio dentro non basta, serve colorarla almeno per metà circa. Con una striscia disegnata a mano (con la legenda) usa la lettura a macchie qui sotto.
-- Lettura della matrice (base e striscia, stesso motore): la matrice viene raddrizzata, le ombre morbide si tolgono dividendo per il bianco della carta vicino, le righe della griglia vengono "ricucite" e ogni macchia vale un solo colpo nella casella dove cade il suo centro (un simbolo che sborda non diventa 2 o 3 colpi). Le macchie enormi (mano, ombra netta) lasciano ferme solo le caselle che coprono, che si vedono grigie. Ogni casella cambia solo se lo vede per 2 letture di fila. Camera e cartone mostrano lo stesso stato confermato; un cerchio tratteggiato sulla camera vuol dire "visto, in conferma".
+| Colore | Strumento |
+| --- | --- |
+| nero | basso |
+| blu | piano |
+| rosso | chitarra |
+| giallo | violino |
+| verde | flauto |
 
-## Base v1
-Colonna comandi 70 × 325 a sinistra, foglio A4 orizzontale 297 × 210 in alto a destra, matrice 297 × 95 sotto (20 mm di spazio), 4 marker ArUco agli angoli. Base 497 × 445.
+- **Sfondo:** bianco. La carta di riferimento viene misurata sull'immagine stessa.
+- **Letture** (in alto, sopra l'immagine):
+  - **Note:** a colonne.
+  - **Tratto:** il suono segue il segno; lo spessore decide il volume. Con l'autotune il tratto sta nella scala.
+  - **Sonograf:** ogni altezza è un oscillatore e il colore scuro decide il volume.
+- **Altre impostazioni:**
+  - Scala, tonalità, giri di accordi, estensione e trasporto sono in *Impostazioni* e nel **Mixer** (tasto `M`).
+  - Nel Mixer si scelgono anche suoni, effetti e volumi per colore.
 
-## Regole
-Altezza = nota (di base 3 ottave per strumento, contate sul pianoforte a 88 tasti: basso Do1–Do4, chitarra e piano Do3–Do6, flauto e violino Do4–Do7; scala pentatonica; si cambia dal computer). Colore = strumento: nero basso, blu piano, rosso chitarra, giallo violino, verde flauto. Matrice, righe dall'alto: cassa (cerchio), battimani (triangolo), charleston (rombo), rullante (rettangolo).
+## Registrare ed esportare
 
-## Prova veloce: foglio A4 + matrice (senza base né marker)
-Il programma trova da solo il foglio A4 e la matrice dai loro bordi (retta su 28 punti per lato, a piena risoluzione). Il foglio A4 viene letto come 297 × 210. La matrice stampata si riconosce dalle proporzioni 4:1 (297 × 74,25) ed è divisa esattamente in 16 × 4 dai suoi bordi; dal modello si prende solo il verso (dritta o capovolta). Nella v2 ci sono tre pulsanti: Cerca tutti e due, Solo A4, Solo matrice. Se uno dei due è già agganciato si può ricercare solo l'altro, e ciascuno suona anche da solo.
-Vale ancora anche la striscia disegnata a mano con la griglia 4 × 16 e la legenda:
-- La prima casella di ogni riga è la legenda e non suona: il simbolo lì dice il suono della riga (cerchio = cassa, triangolo = battimani, rombo = charleston, rettangolo = rullante).
-- Ogni simbolo nero nella griglia suona il suono della sua riga. Il tempo parte dal lato della legenda, insieme al foglio.
-- Sul foglio, una linea continua storta suona come un glissando (l'altezza scivola senza fermarsi sui tasti). Punti, trattini e linee piatte suonano come prima.
-- Funziona meglio su un fondo più scuro della carta e opaco (cartone, legno). Su un tavolo chiaro e lucido trova lo stesso la striscia dai bordi, ma serve più luce uniforme.
+- **Una volta / Giro (ripete):**
+  - *Una volta* suona il foglio una sola volta e si ferma.
+  - *Giro* ripete il foglio finché non lo fermi.
+- **REGISTRA UNA PASSATA → MP3:**
+  - Riparte dall'inizio e suona il foglio una volta con le impostazioni attuali.
+  - Si ferma da sola alla fine del foglio, più 1,6 s per la coda delle ultime note.
+  - Salva un **unico file MP3** (160 kbps, stereo) nell'**Archivio** della pagina, con un'immagine del foglio.
+  - La durata di una passata è scritta sotto il cursore del tempo: 64 colonne da 1/16, cioè 16 battiti. A 120 bpm dura 8 s.
+- **Archivio:** riascolto, rinomina, *Scarica MP3*, immagine del foglio, elimina. Usa IndexedDB, quindi i file restano in quel browser.
+- Con *Giro* la registrazione si ferma a mano, con lo stesso pulsante.
 
-## Comandi
-Sulla base: START · STOP e RESTART (dito sul cerchio), SPEED (disco girevole con pallino nero). Sul computer: volume, giro/una volta, REC, trasporta, scala, muto. Tastiera o Makey Makey: Spazio start/stop, R restart, frecce su/giù velocità.
+## Camera (opzione)
 
-Rilevamento marker: [js-aruco2](https://github.com/damianofalcioni/js-aruco2) (MIT), in `vendor/`.
+**Usa la camera** (o il menu in alto: *Camera: trova il foglio A4 nell'inquadratura*) cerca un foglio bianco su un fondo più scuro e lo raddrizza. Se non lo trova, usa **Angoli a mano**.
+
+## File
+
+| File | Contenuto |
+| --- | --- |
+| `index.html` | l'app (interfaccia, lettura, suono, registrazione, archivio) |
+| `sound-v4.js` | motore audio: strumenti, mixer, effetti |
+| `layout.js`, `layout-v2.js`, `layout-v4.js` | misure del foglio e scale |
+| `board.js` | disegno vettoriale di supporto |
+| `vendor/lame.min.js` | encoder MP3 (lamejs 1.2.1, LGPL) |
+| `vendor/cv.js`, `vendor/aruco.js` | geometria per la camera (js-aruco2, vedi licenza) |
+
+Nato come parte del progetto *Lettore di disegni musicale* (Design by Components, Politecnico di Torino 2026-27).
