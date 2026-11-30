@@ -682,6 +682,9 @@ window.SOUND4 = {
   init: init, playNote: playNote, playDrum: playDrum, sonoBank: sonoBank, buildUI: buildUI, open: function () { toggle(true); }, toggle: toggle,
   setExtMute: function (kind, i, v) { ext[kind][i] = v; applyMutes(); drawStrips(); },
   setVolume: function (v) { ST.master.vol = v; applyMaster(); syncAll(); saveSoon(); }, tempoChanged: function () { applyMaster(); }, syncTune: syncTune,
+  /* v6: per ricostruire il motore su un AudioContext nuovo (se quello vecchio si blocca o produce NaN) */
+  reset: function () { AC = null; strips = {}; ksCache = {}; lastMidi = {}; revKey = ''; },
+  probe: function () { return AC ? { bus: bus, out: out } : null; },
   get state() { return ST; }, get ctx() { return AC; }, kits: KITS, loadKit: loadKit, mtof: mtof, levels: levels, get open_() { return uiOpen; }
 };
 })();
