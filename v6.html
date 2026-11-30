@@ -163,6 +163,16 @@ kbd{font:12px var(--mono);border:1px solid var(--line);border-radius:5px;padding
 .inkcard ol{margin:8px 0 12px;padding-left:20px;line-height:1.6;font-size:14px}
 .inkst{font:13px var(--mono);color:#555}
 .inkacts{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.inkbtn.midib{background:var(--card);color:var(--ink)}
+#midiModal{position:fixed;inset:0;background:rgba(10,10,10,.55);display:flex;align-items:center;justify-content:center;z-index:60;padding:16px}
+#midiModal[hidden]{display:none}
+.midicard{grid-template-columns:1fr;max-width:620px;max-height:88vh;overflow:auto}
+.midil{display:flex;flex-direction:column;gap:4px;margin-top:10px}
+.midih{font:11px var(--mono);letter-spacing:.12em;text-transform:uppercase;color:#777;margin:10px 0 2px}
+.midir{display:grid;grid-template-columns:1fr auto auto auto;gap:8px;align-items:center;padding:6px 8px;border-radius:10px;background:#fff;border:1px solid #e4e1da}
+.midir.learn{border-color:#ff5a1f;box-shadow:0 0 0 3px rgba(255,90,31,.18)}
+.midir .mn{font-weight:600;font-size:14px}.midir .ma{font:12px var(--mono);color:#666}
+.midir .btn{padding:5px 10px;font-size:13px}.midir .mx[hidden]{display:none}
 footer{padding:4px 22px 26px;color:var(--muted);font-size:12.5px}
 
 /* ======== v2.1: schermata unica da computer ======== */
@@ -237,6 +247,7 @@ body{padding-bottom:44px}
   <div class="brand"><h1>Lettore di disegni</h1><small>v6 · comandato dal telefono con Inkody</small></div>
   <nav class="seg" aria-label="Versione"><a href="index.html">v1</a><a href="v2.html">v2 workshop</a><a href="v3.html">v3</a><a href="v4.html">v4</a><a href="v5.html">v5 foto A4</a><a class="on" href="v6.html" aria-current="page">v6 Inkody</a></nav>
   <button class="inkbtn" id="bInk" title="Collega il telefono con l'app Inkody"><i></i><span id="inkTxt">Collega Inkody</span></button>
+  <button class="inkbtn midib" id="bMidi" title="Assegna tasti e slider della tastiera MIDI">MIDI</button>
   <span class="chip" id="chipMk"><i></i><span>aggancio —</span></span>
   <span class="chip" id="chipFps"><i></i><span>lettura —</span></span>
   <span class="chip" id="chipAudio"><i></i><span>audio spento</span></span>
@@ -451,6 +462,18 @@ body{padding-bottom:44px}
         <li>Premi <b>Connetti al computer</b>: la camera del telefono diventa la camera del lettore, parte la lettura e l'audio arriva sul telefono.</li>
       </ol>
       <div class="inkacts"><button class="btn" id="inkCopy">Copia link</button><button class="btn" id="inkNew">Nuovo codice</button><button class="btn" id="inkClose">Chiudi</button></div>
+    </div>
+  </div>
+</div>
+<div id="midiModal" hidden role="dialog" aria-labelledby="midiH">
+  <div class="inkcard midicard">
+    <div>
+      <h3 id="midiH">Tastiera MIDI</h3>
+      <div class="inkst" id="midiDev">MIDI spento</div>
+      <p class="small" style="margin:8px 0 4px;font-size:13.5px;line-height:1.5">Premi <b>Impara</b> accanto a una funzione, poi tocca il tasto o il pad (per le azioni) oppure muovi lo slider o la manopola (per i valori). Resta salvato in questo browser. Funziona in Chrome ed Edge.</p>
+      <div class="inkst">ultimo segnale: <b id="midiLast">—</b></div>
+      <div class="midil" id="midiList"></div>
+      <div class="inkacts"><button class="btn" id="midiOn">Attiva MIDI</button><button class="btn" id="midiClear">Togli tutte</button><button class="btn" id="midiClose">Chiudi</button></div>
     </div>
   </div>
 </div>
@@ -3388,7 +3411,110 @@ function toMp3(blob, prog) {
   /* se il codice esiste già (collegato altre volte), il computer è subito pronto: il telefono si collega senza aprire niente qui */
   if (INK.getCode()) INK.start();
 })();
-window.LETTORE = { S: S, committed: committed, grid: grid, get H() { return H; }, get markers() { return mkCount; }, get L() { return L; }, get rails() { return railRead; }, get strip() { return strip; }, get MX() { return MX; }, setFrame: function (im) { stillImage = im; }, get still() { return stillImage; }, proj: function (x, y) { return H && proj(H, x, y); }, get pads() { return padState; }, get ctlRef() { return ctlRef; }, get ctl() { return { pose: ctlPose, seen: ctlSeen, stable: ctlStable, size: ctlSize, blobs: ctlBlobs, moveN: ctlMoveN, pos: CTL_KEYS.map(function (k) { var p = padPos(k); return [k, +p.x.toFixed(1), +p.y.toFixed(1), +(p.size || 2 * p.r).toFixed(1)]; }) }; }, _dbg: function (f) { return f({ get stripCands() { return stripCands; }, planeSize: planeSize, toPlane: toPlane, get sheetCorners() { return sheetCorners; }, refineQuad1: refineQuad1, get refineDbg() { return refineDbg; }, lastShapes: lastShapes, detectSheet: detectSheet, tplScore: tplScore, tplRegister: tplRegister, mxNormalize: mxNormalize, lastTplTry: lastTplTry, sampleStrip: sampleStrip, strip: strip, MX: MX, ink: mxInk, mask: mxMask, SU: SU, SV: SV, midiOf: midiOf, contMidi: contMidi }); }, loadDemo: loadDemo, setHand: setHand, allGlides: allGlides, hideStart: hideStart, get pads() { return padState; }, knobs: lastKnobAngles, INK: INK };
+/* =====================================================================
+   MIDI · tastiera/controller MIDI collegato al computer (Web MIDI: Chrome ed Edge, non Safari)
+   "Impara": premi Impara accanto a una funzione, poi tocca un tasto/pad o muovi uno slider/manopola.
+   - pulsanti (azioni): nota premuta, oppure CC che sale sopra 64 (pad e tasti dei controller)
+   - slider e manopole (valori): CC 0-127 o pitch bend, mappati sull'intervallo della funzione
+   Le assegnazioni restano in questo browser (localStorage).
+   ===================================================================== */
+var MIDI = (function () {
+  var KEY = 'lettore-v6-midi', access = null, map = {}, learning = null, last = '', ccPrev = {}, throttle = {}, enabled = false;
+  try { map = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; enabled = localStorage.getItem(KEY + '-on') == '1'; } catch (e) {}
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(map)); localStorage.setItem(KEY + '-on', enabled ? '1' : '0'); } catch (e) {} }
+  var READS = ['note', 'tratto', 'sonograf'];
+  function tr() { return (L.transposeRange || 6); }
+  var F = [
+    { id: 'play', name: 'Play / Stop', kind: 'btn', run: function () { initAudioSafe(); togglePlay(); } },
+    { id: 'restart', name: 'Da capo', kind: 'btn', run: function () { initAudioSafe(); restart(); } },
+    { id: 'rec', name: 'REC', kind: 'btn', run: function () { initAudioSafe(); toggleRec(); } },
+    { id: 'loop', name: 'Una volta / Giro', kind: 'btn', run: function () { toggleMode(); } },
+    { id: 'm0', name: 'Muto strumento 1', kind: 'btn', run: function () { muteT(0); } },
+    { id: 'm1', name: 'Muto strumento 2', kind: 'btn', run: function () { muteT(1); } },
+    { id: 'm2', name: 'Muto strumento 3', kind: 'btn', run: function () { muteT(2); } },
+    { id: 'm3', name: 'Muto strumento 4', kind: 'btn', run: function () { muteT(3); } },
+    { id: 'm4', name: 'Muto strumento 5', kind: 'btn', run: function () { muteT(4); } },
+    { id: 'readN', name: 'Lettura successiva (Note → Tratto → Sonograf)', kind: 'btn', run: function () { setTuning('read', READS[(READS.indexOf(S.read) + 1) % READS.length]); } },
+    { id: 'scaleN', name: 'Scala successiva', kind: 'btn', run: function () { setTuning('scale', (S.scale + 1) % L.scales.length); } },
+    { id: 'scaleP', name: 'Scala precedente', kind: 'btn', run: function () { setTuning('scale', (S.scale - 1 + L.scales.length) % L.scales.length); } },
+    { id: 'trU', name: 'Trasporta +1', kind: 'btn', run: function () { setTuning('transpose', Math.min(tr(), S.transpose + 1)); } },
+    { id: 'trD', name: 'Trasporta −1', kind: 'btn', run: function () { setTuning('transpose', Math.max(-tr(), S.transpose - 1)); } },
+    { id: 'find', name: 'Cerca di nuovo il foglio', kind: 'btn', run: function () { manualPts = null; findSheet(); logEvent('MIDI: cerco di nuovo il foglio'); } },
+    { id: 'rot', name: 'Ruota 180°', kind: 'btn', run: function () { $('bRot').click(); } },
+    { id: 'bpm', name: 'Tempo (60–240 bpm)', kind: 'val', run: function (v) { setTuning('bpm', L.speedRange[0] + v * (L.speedRange[1] - L.speedRange[0])); } },
+    { id: 'vol', name: 'Volume', kind: 'val', run: function (v) { S.volume = v; if (AC) SOUND4.setVolume(v); $('rVol').value = v; saveTeacher(); renderUI(); } },
+    { id: 'trV', name: 'Trasporta (slider)', kind: 'val', run: function (v) { setTuning('transpose', Math.round(-tr() + v * 2 * tr())); } },
+    { id: 'scaleV', name: 'Scala (slider)', kind: 'val', run: function (v) { setTuning('scale', Math.min(L.scales.length - 1, Math.floor(v * L.scales.length))); } },
+    { id: 'readV', name: 'Lettura (slider: Note · Tratto · Sonograf)', kind: 'val', run: function (v) { setTuning('read', READS[Math.min(2, Math.floor(v * 3))]); } }
+  ];
+  function muteT(i) { if (i < S.muteC.length) setMute('c', i, !S.muteC[i], 'MIDI'); }
+  function fById(id) { return F.filter(function (f) { return f.id == id; })[0]; }
+  function label(a) { if (!a) return '—'; return (a.t == 'note' ? 'Nota ' + noteName(a.n) : a.t == 'cc' ? 'CC ' + a.n : 'Pitch bend') + ' · can. ' + (a.ch + 1); }
+  function noteName(n) { return ['Do', 'Do#', 'Re', 'Mib', 'Mi', 'Fa', 'Fa#', 'Sol', 'Lab', 'La', 'Sib', 'Si'][n % 12] + (Math.floor(n / 12) - 1) + ' (' + n + ')'; }
+  function same(a, b) { return a && b && a.t == b.t && a.ch == b.ch && (a.t == 'pb' || a.n == b.n); }
+  function onMsg(e) {
+    var d = e.data, st = d[0] & 0xf0, ch = d[0] & 0x0f, ev = null;
+    if (st == 0x90 && d[2] > 0) ev = { t: 'note', ch: ch, n: d[1], v: d[2] / 127, press: true };
+    else if (st == 0x80 || (st == 0x90 && d[2] == 0)) ev = { t: 'note', ch: ch, n: d[1], v: 0, press: false };
+    else if (st == 0xb0) { var k = ch + ':' + d[1], prev = ccPrev[k] == null ? 0 : ccPrev[k]; ccPrev[k] = d[2]; ev = { t: 'cc', ch: ch, n: d[1], v: d[2] / 127, press: d[2] >= 64 && prev < 64 }; }
+    else if (st == 0xe0) ev = { t: 'pb', ch: ch, n: 0, v: ((d[2] << 7) | d[1]) / 16383, press: false };
+    if (!ev) return;
+    last = label(ev) + ' = ' + Math.round(ev.v * 127); var lm = $('midiLast'); if (lm) lm.textContent = last;
+    if (learning) {
+      var f = fById(learning);
+      if (f.kind == 'btn' && !(ev.press)) return; /* per un'azione aspetto la pressione */
+      if (f.kind == 'val' && ev.t == 'note') { toast('Per ' + f.name + ' muovi uno slider o una manopola (una nota non ha valori continui)'); return; }
+      Object.keys(map).forEach(function (id) { if (same(map[id], ev) && fById(id).kind == f.kind) delete map[id]; }); /* un controllo = una funzione */
+      map[learning] = { t: ev.t, ch: ev.ch, n: ev.n }; logEvent('MIDI: ' + f.name + ' ← ' + label(ev)); toast(f.name + ' ← ' + label(ev));
+      learning = null; save(); render(); return;
+    }
+    F.forEach(function (f) {
+      var a = map[f.id]; if (!same(a, ev)) return;
+      if (f.kind == 'btn') { if (ev.press) f.run(); }
+      else { var now = performance.now(); if (throttle[f.id] && now - throttle[f.id].t < 35) { clearTimeout(throttle[f.id].h); throttle[f.id].h = setTimeout(function () { f.run(ev.v); }, 40); return; } throttle[f.id] = { t: now }; f.run(ev.v); }
+    });
+  }
+  function bind() { if (!access) return; access.inputs.forEach(function (inp) { inp.onmidimessage = onMsg; }); render(); }
+  function enable(quiet) {
+    if (!navigator.requestMIDIAccess) { if (!quiet) toast('Questo browser non legge il MIDI: usa Chrome o Edge sul computer'); render(); return; }
+    navigator.requestMIDIAccess({ sysex: false }).then(function (a) {
+      access = a; enabled = true; save(); bind(); a.onstatechange = bind;
+      var n = 0; a.inputs.forEach(function () { n++; }); if (!quiet) toast(n ? 'MIDI attivo · ' + n + ' dispositivo' + (n > 1 ? 'i' : '') : 'MIDI attivo, ma nessun dispositivo collegato');
+      logEvent('MIDI attivo · ' + n + ' ingressi');
+    }).catch(function () { if (!quiet) toast('Permesso MIDI negato dal browser'); render(); });
+  }
+  function devices() { var a = []; if (access) access.inputs.forEach(function (i) { a.push(i.name || 'MIDI'); }); return a; }
+  function render() {
+    var box = $('midiList'); if (!box) return;
+    var dv = devices(); $('midiDev').textContent = !navigator.requestMIDIAccess ? 'browser senza Web MIDI (usa Chrome o Edge)' : !access ? 'MIDI spento' : dv.length ? 'collegati: ' + dv.join(', ') : 'nessun dispositivo MIDI collegato';
+    $('midiOn').hidden = !!access;
+    box.innerHTML = '';
+    [['btn', 'Pulsanti e pad'], ['val', 'Slider e manopole']].forEach(function (g) {
+      var h = document.createElement('div'); h.className = 'midih'; h.textContent = g[1]; box.appendChild(h);
+      F.filter(function (f) { return f.kind == g[0]; }).forEach(function (f) {
+        var r = document.createElement('div'); r.className = 'midir' + (learning == f.id ? ' learn' : '');
+        var nm = f.name; if (/^m\d$/.test(f.id)) { var ins = L.instruments[+f.id[1]]; if (ins) nm = 'Muto ' + ins.name.toLowerCase(); }
+        r.innerHTML = '<span class="mn"></span><span class="ma"></span><button class="btn mb">' + (learning == f.id ? 'Annulla' : 'Impara') + '</button><button class="btn mx" title="Togli">×</button>';
+        r.querySelector('.mn').textContent = nm; r.querySelector('.ma').textContent = learning == f.id ? (f.kind == 'btn' ? 'premi un tasto o un pad…' : 'muovi uno slider o una manopola…') : label(map[f.id]);
+        r.querySelector('.mb').onclick = function () { if (!access) enable(); learning = learning == f.id ? null : f.id; render(); };
+        r.querySelector('.mx').onclick = function () { delete map[f.id]; save(); render(); };
+        r.querySelector('.mx').hidden = !map[f.id];
+        box.appendChild(r);
+      });
+    });
+  }
+  function open() { $('midiModal').hidden = false; if (!access && navigator.requestMIDIAccess) enable(true); render(); }
+  if (enabled) enable(true);
+  return { open: open, render: render, enable: enable, get map() { return map; }, _msg: function (d) { onMsg({ data: d }); }, learn: function (id) { learning = id; render(); } };
+})();
+(function midiUi() {
+  $('bMidi').onclick = MIDI.open;
+  $('midiClose').onclick = function () { $('midiModal').hidden = true; };
+  $('midiModal').onclick = function (e) { if (e.target === this) this.hidden = true; };
+  $('midiOn').onclick = function () { MIDI.enable(); };
+  $('midiClear').onclick = function () { var b = this; if (b.dataset.armed) { Object.keys(MIDI.map).forEach(function (k) { delete MIDI.map[k]; }); try { localStorage.setItem('lettore-v6-midi', '{}'); } catch (e) {} MIDI.render(); b.textContent = 'Togli tutte'; delete b.dataset.armed; return; } b.dataset.armed = 1; b.textContent = 'Sicuro?'; setTimeout(function () { b.textContent = 'Togli tutte'; delete b.dataset.armed; }, 3000); };
+})();
+window.LETTORE = { S: S, committed: committed, grid: grid, get H() { return H; }, get markers() { return mkCount; }, get L() { return L; }, get rails() { return railRead; }, get strip() { return strip; }, get MX() { return MX; }, setFrame: function (im) { stillImage = im; }, get still() { return stillImage; }, proj: function (x, y) { return H && proj(H, x, y); }, get pads() { return padState; }, get ctlRef() { return ctlRef; }, get ctl() { return { pose: ctlPose, seen: ctlSeen, stable: ctlStable, size: ctlSize, blobs: ctlBlobs, moveN: ctlMoveN, pos: CTL_KEYS.map(function (k) { var p = padPos(k); return [k, +p.x.toFixed(1), +p.y.toFixed(1), +(p.size || 2 * p.r).toFixed(1)]; }) }; }, _dbg: function (f) { return f({ get stripCands() { return stripCands; }, planeSize: planeSize, toPlane: toPlane, get sheetCorners() { return sheetCorners; }, refineQuad1: refineQuad1, get refineDbg() { return refineDbg; }, lastShapes: lastShapes, detectSheet: detectSheet, tplScore: tplScore, tplRegister: tplRegister, mxNormalize: mxNormalize, lastTplTry: lastTplTry, sampleStrip: sampleStrip, strip: strip, MX: MX, ink: mxInk, mask: mxMask, SU: SU, SV: SV, midiOf: midiOf, contMidi: contMidi }); }, loadDemo: loadDemo, setHand: setHand, allGlides: allGlides, hideStart: hideStart, get pads() { return padState; }, knobs: lastKnobAngles, INK: INK, MIDI: MIDI };
 })();
 </script>
 </body>
