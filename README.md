@@ -10,6 +10,11 @@ La fotocamera del telefono (o di un computer che usa il telefono come webcam) gu
 - **App v4 · fogli A5 sul tappetino verde**: https://tobiaseu.github.io/lettore-disegni/v4.html (misure in [layout-v4.js](layout-v4.js))
   - **Mixer** (pulsante arancio *Mixer* o tasto `M`): kit Studio, Hip hop, Reggaeton, House, Rap (suoni, EQ, tempo, swing e ritmo d'esempio), canali con volume, tono, riverbero, delay, pan, muto e solo, *slot main* con sorgente, inviluppo, filtro, movimento, EQ e dinamica, preset personali salvabili ed esportabili. Motore in [sound-v4.js](sound-v4.js).
   - **Accordatura e lettura**: 12 tonalità, 13 scale, fasce uguali o tasti, giri di accordi (le note possono seguirli), casella della matrice da 1/4, 1/8 o 1/16, swing. Letture: *Note* (come prima), *Tratto* (il suono segue il segno: continuo, spessore = volume, un rombo in piedi si divide e si richiude), *Sonograf* (ogni altezza è un oscillatore, il nero decide il volume).
+- **App v6 · Inkody (comandata dal telefono)**: https://tobiaseu.github.io/lettore-disegni/v6.html + app per il telefono https://tobiaseu.github.io/lettore-disegni/inkody/
+  - Il computer è la stazione camera (tutte le impostazioni della v2). *Collega Inkody* mostra un QR e un codice di 6 lettere.
+  - Il telefono apre Inkody (installabile sulla Home, iPhone e Android), *Connetti al computer*: parte la lettura e l'audio arriva sul telefono.
+  - Dal telefono: play/stop, da capo, REC, una volta/giro, tempo, volume, audio su telefono/computer/tutti e due, muto strumenti, lettura, scala, carica un disegno, camera del computer, MP3 delle registrazioni.
+  - Collegamento WebRTC con [PeerJS](https://peerjs.com) (MIT, `vendor/peerjs.min.js`): il server pubblico PeerJS serve solo a presentarsi, poi audio e comandi vanno diretti in Wi-Fi. QR con qrcode-generator (MIT), lettura QR nell'app con jsQR (Apache 2.0).
 - **Modello da stampare (A3, al 100%)**: [modello-A3.pdf](modello-A3.pdf) · sorgente [modello.html](modello.html)
 - **Cosa legge la camera**: [schema.html](https://tobiaseu.github.io/lettore-disegni/schema.html)
 - **Misure della base**: tutte in [layout.js](layout.js). Se cambi una misura, ristampa il modello.

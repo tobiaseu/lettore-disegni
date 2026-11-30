@@ -1,0 +1,335 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Inkody</title>
+<meta name="description" content="Telecomando del lettore di disegni">
+<meta name="theme-color" content="#111111">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Inkody">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-192.png">
+<style>
+:root{--bg:#111;--panel:#1b1b1a;--card:#222220;--line:#33322f;--ink:#f4f3ef;--muted:#9d9a92;--acc:#ff5a1f;--ok:#3ddc84;--warn:#ffc247;--rec:#e5432f;--mono:ui-monospace,SFMono-Regular,Menlo,monospace}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.35 -apple-system,BlinkMacSystemFont,"Helvetica Neue",Inter,Arial,sans-serif}
+body{min-height:100dvh;padding:calc(env(safe-area-inset-top) + 10px) 16px calc(env(safe-area-inset-bottom) + 20px)}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;touch-action:manipulation}
+header{display:flex;align-items:center;gap:10px;margin:4px 0 14px}
+.logo{display:flex;align-items:center;gap:10px;font-weight:900;font-size:24px;letter-spacing:-.02em;margin-right:auto}
+.logo img{width:30px;height:30px;border-radius:8px}
+.pill{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--line);border-radius:99px;padding:5px 11px;font:12px var(--mono);color:var(--muted)}
+.pill i{width:8px;height:8px;border-radius:50%;background:#666}.pill.ok i{background:var(--ok)}.pill.wait i{background:var(--warn)}.pill.bad i{background:var(--rec)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:16px;margin-bottom:12px}
+.lbl{font:11px var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin:0 0 10px}
+.big{width:100%;border:0;border-radius:16px;padding:20px;font-weight:900;font-size:20px;letter-spacing:.01em;background:var(--acc);color:#fff}
+.big:disabled{opacity:.5}
+.btn{border:1px solid var(--line);background:var(--card);border-radius:12px;padding:12px 14px;font-weight:700;font-size:15px}
+.btn.on{background:var(--ink);color:#111;border-color:var(--ink)}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.grow{flex:1}
+.code{width:100%;background:#0b0b0b;border:1px solid var(--line);border-radius:14px;padding:16px;font:800 30px var(--mono);letter-spacing:.2em;text-align:center;text-transform:uppercase}
+.muted{color:var(--muted)}
+.small{font-size:13px}
+label.chk{display:flex;align-items:center;gap:10px;margin-top:12px;font-size:15px}
+label.chk input{width:22px;height:22px;accent-color:var(--acc)}
+#scan{position:fixed;inset:0;background:#000;z-index:20;display:flex;flex-direction:column}
+#scan[hidden]{display:none}
+#scan video{flex:1;width:100%;object-fit:cover}
+#scan .bar{padding:16px;display:flex;gap:10px;align-items:center;padding-bottom:calc(env(safe-area-inset-bottom) + 16px)}
+.prev{width:100%;aspect-ratio:4/3;background:#000;border-radius:14px;object-fit:contain;display:block}
+.transport{display:grid;grid-template-columns:1.6fr 1fr 1fr;gap:8px}
+.transport button{border:0;border-radius:16px;padding:18px 8px;font-weight:900;font-size:17px;background:var(--card);border:1px solid var(--line)}
+.transport .play{background:var(--acc);color:#fff;border-color:var(--acc)}
+.transport .play.on{background:var(--ink);color:#111}
+.transport .rec.on{background:var(--rec);color:#fff;border-color:var(--rec)}
+.seg{display:flex;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:3px;gap:3px}
+.seg button{flex:1;border:0;background:transparent;border-radius:9px;padding:10px 6px;font-weight:700;font-size:14px;color:var(--muted)}
+.seg button.on{background:var(--ink);color:#111}
+input[type=range]{width:100%;accent-color:var(--acc);height:30px}
+.val{font:800 22px var(--mono);min-width:3.4em;text-align:right}
+.inst{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.inst button{border:1px solid var(--line);background:var(--card);border-radius:12px;padding:10px 2px;font-size:12px;font-weight:700;display:flex;flex-direction:column;align-items:center;gap:6px}
+.inst button i{width:20px;height:20px;border-radius:50%;display:block;border:2px solid rgba(255,255,255,.25)}
+.inst button.off{opacity:.35;text-decoration:line-through}
+select.btn{width:100%;appearance:none}
+.arc{display:flex;flex-direction:column;gap:8px}
+.arc .it{display:flex;align-items:center;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.arc .it b{display:block}.arc .it span{font:12px var(--mono);color:var(--muted)}
+.status{font:12px var(--mono);color:var(--muted);display:flex;gap:10px;flex-wrap:wrap;margin-top:8px}
+#toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 20px);transform:translateX(-50%);background:var(--ink);color:#111;padding:10px 16px;border-radius:12px;font-weight:700;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90vw;text-align:center;z-index:30}
+#toast.show{opacity:1}
+#audioTap{position:fixed;inset:0;background:rgba(0,0,0,.75);display:flex;align-items:center;justify-content:center;z-index:25;padding:30px}
+#audioTap[hidden]{display:none}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo"><img src="icon-192.png" alt="">Inkody</div>
+  <span class="pill" id="pill"><i></i><span id="pillTxt">non collegato</span></span>
+</header>
+
+<!-- ======== collegamento ======== -->
+<main id="vConnect">
+  <section class="card">
+    <p class="lbl">Codice del computer</p>
+    <input class="code" id="code" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="······" aria-label="Codice di 6 lettere mostrato dal computer">
+    <p class="muted small" style="margin:10px 2px 0">Sul computer apri il lettore v6 e premi <b>Collega Inkody</b>: compaiono un QR e un codice. Telefono e computer sulla stessa rete Wi-Fi.</p>
+    <div class="row" style="margin-top:12px"><button class="btn grow" id="bScan">Inquadra il QR</button></div>
+    <label class="chk"><input type="checkbox" id="autoGo" checked> Parti subito dopo il collegamento</label>
+  </section>
+  <button class="big" id="bConnect">Connetti al computer</button>
+  <p class="muted small" id="connMsg" style="text-align:center;margin-top:12px"></p>
+  <section class="card" id="installTip" style="margin-top:16px" hidden>
+    <p class="lbl">Installa l'app</p>
+    <p class="small muted" id="installTxt" style="margin:0"></p>
+    <button class="btn" id="bInstall" style="margin-top:10px" hidden>Installa Inkody</button>
+  </section>
+</main>
+
+<!-- ======== comandi ======== -->
+<main id="vRemote" hidden>
+  <section class="card" style="padding:10px">
+    <img class="prev" id="prev" alt="Quello che vede la camera del computer">
+    <div class="status"><span id="stSrc">—</span><span id="stRead">—</span><span id="stStep"></span></div>
+  </section>
+  <section class="transport" style="margin-bottom:12px">
+    <button class="play" id="bPlay">▶ PLAY</button>
+    <button id="bRestart">⟲ DA CAPO</button>
+    <button class="rec" id="bRec">● REC</button>
+  </section>
+  <section class="card">
+    <p class="lbl">Tempo</p>
+    <div class="row"><input type="range" id="rBpm" min="60" max="240" step="1" class="grow" aria-label="Tempo in bpm"><span class="val" id="vBpm">—</span></div>
+    <div class="seg" style="margin-top:10px"><button id="lOnce">Una volta</button><button id="lLoop">Giro</button></div>
+  </section>
+  <section class="card">
+    <p class="lbl">Audio</p>
+    <div class="seg"><button data-out="phone">Telefono</button><button data-out="pc">Computer</button><button data-out="both">Tutti e due</button></div>
+    <div class="row" style="margin-top:10px"><span class="muted small">volume</span><input type="range" id="rVol" min="0" max="1" step="0.01" class="grow" aria-label="Volume"><span class="val" id="vVol">—</span></div>
+  </section>
+  <section class="card">
+    <p class="lbl">Strumenti (tocca per il muto)</p>
+    <div class="inst" id="inst"></div>
+  </section>
+  <section class="card">
+    <p class="lbl">Lettura e scala</p>
+    <div class="seg" id="readSeg"><button data-read="note">Note</button><button data-read="tratto">Tratto</button><button data-read="sonograf">Sonograf</button></div>
+    <select class="btn" id="selScale" style="margin-top:10px" aria-label="Scala"></select>
+  </section>
+  <section class="card">
+    <p class="lbl">Disegno</p>
+    <div class="row">
+      <label class="btn grow" style="text-align:center">Carica un disegno<input type="file" accept="image/*" id="file" hidden></label>
+      <button class="btn grow" id="bCam">Camera del computer</button>
+    </div>
+    <div class="row" style="margin-top:8px"><button class="btn grow" id="bFind">Cerca di nuovo il foglio</button><button class="btn" id="bRot">Ruota 180°</button></div>
+  </section>
+  <section class="card">
+    <p class="lbl">Registrazioni</p>
+    <div class="arc" id="arc"><span class="muted small">Premi ● REC: quando la fermi la registrazione compare qui e la scarichi in MP3.</span></div>
+  </section>
+  <button class="btn" id="bDisc" style="width:100%">Scollega</button>
+</main>
+
+<div id="scan" hidden><video id="scanV" playsinline muted></video><div class="bar"><span class="grow muted small">Inquadra il QR sullo schermo del computer</span><button class="btn" id="scanX">Annulla</button></div></div>
+<div id="audioTap" hidden><button class="big" id="bAudio">Tocca per sentire l'audio</button></div>
+<audio id="aud" playsinline autoplay></audio>
+<div id="toast" role="status"></div>
+
+<script src="../vendor/peerjs.min.js"></script>
+<script>
+(function () {
+'use strict';
+var $ = function (id) { return document.getElementById(id); };
+var peer = null, conn = null, st = {}, info = null, codeV = '', wantGo = false, wake = null, reconnectT = null, closing = false;
+var qs = new URLSearchParams(location.search), PEERQ = qs.get('peer');
+function toast(m) { var t = $('toast'); t.textContent = m; t.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(function () { t.classList.remove('show'); }, 2600); }
+function pill(cls, txt) { $('pill').className = 'pill ' + cls; $('pillTxt').textContent = txt; }
+function opts() { if (!PEERQ) return { debug: 1 }; var hp = PEERQ.split(':'); return { host: hp[0], port: +(hp[1] || 9000), path: '/', secure: location.protocol == 'https:' && hp[0] != 'localhost', debug: 1 }; }
+function clean(c) { return String(c || '').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 6); }
+
+/* ---------- codice: dal link del QR, oppure l'ultimo usato ---------- */
+try { codeV = clean(qs.get('c')) || clean(localStorage.getItem('inkody-last')); $('autoGo').checked = localStorage.getItem('inkody-autogo') != '0'; } catch (e) {}
+$('code').value = codeV.toUpperCase();
+$('code').oninput = function () { this.value = clean(this.value).toUpperCase(); };
+$('autoGo').onchange = function () { try { localStorage.setItem('inkody-autogo', this.checked ? '1' : '0'); } catch (e) {} };
+
+/* ---------- audio: va sbloccato dentro un tocco (iPhone) ---------- */
+var aud = $('aud');
+function unlockAudio() {
+  try { var AC = window.AudioContext || window.webkitAudioContext; if (AC && !unlockAudio.ac) { unlockAudio.ac = new AC(); var b = unlockAudio.ac.createBuffer(1, 1, 22050), s = unlockAudio.ac.createBufferSource(); s.buffer = b; s.connect(unlockAudio.ac.destination); s.start(0); } } catch (e) {}
+  aud.muted = false; var p = aud.play(); if (p && p.catch) p.catch(function () {});
+}
+function playStream(stream) {
+  aud.srcObject = stream; aud.muted = false;
+  var p = aud.play(); if (p && p.catch) p.catch(function () { $('audioTap').hidden = false; });
+}
+$('bAudio').onclick = function () { $('audioTap').hidden = true; aud.play().catch(function () { toast('Audio bloccato: alza il volume e riprova'); }); };
+
+/* ---------- collegamento ---------- */
+function connect() {
+  var c = clean($('code').value);
+  if (c.length != 6) { toast('Scrivi il codice di 6 lettere del computer'); $('code').focus(); return; }
+  unlockAudio(); codeV = c; wantGo = $('autoGo').checked; closing = false;
+  try { localStorage.setItem('inkody-last', c); } catch (e) {}
+  if (!window.Peer) { $('connMsg').textContent = 'Libreria di collegamento non caricata: controlla la connessione.'; return; }
+  $('bConnect').disabled = true; $('connMsg').textContent = 'Mi collego al computer ' + c.toUpperCase() + '…'; pill('wait', 'collego…');
+  if (peer && !peer.destroyed) peer.destroy();
+  peer = new Peer(undefined, opts());
+  peer.on('open', function () { openConn(); });
+  peer.on('call', function (call) { call.answer(); call.on('stream', playStream); });
+  peer.on('error', function (e) {
+    var m = e.type == 'peer-unavailable' ? 'Il computer ' + codeV.toUpperCase() + ' non risponde: sulla pagina v6 premi "Collega Inkody" e controlla il codice.' : e.type == 'network' || e.type == 'server-error' ? 'Niente rete: controlla il Wi-Fi.' : 'Errore di collegamento (' + e.type + ').';
+    $('connMsg').textContent = m; pill('bad', 'non collegato'); $('bConnect').disabled = false;
+    if (!$('vRemote').hidden) scheduleReconnect();
+  });
+}
+function openConn() {
+  conn = peer.connect('inkody-' + codeV, { reliable: true });
+  var to = setTimeout(function () { if (!conn.open) { $('connMsg').textContent = 'Il computer non risponde. Stessa rete Wi-Fi? Pagina v6 aperta?'; $('bConnect').disabled = false; pill('bad', 'non collegato'); } }, 12000);
+  conn.on('open', function () {
+    clearTimeout(to); $('bConnect').disabled = false; $('connMsg').textContent = '';
+    pill('ok', 'collegato · ' + codeV.toUpperCase()); show(true); keepAwake();
+    if (wantGo) { send({ t: 'go' }); wantGo = false; }
+  });
+  conn.on('data', onMsg);
+  conn.on('close', function () { pill('bad', 'scollegato'); if (!closing) { toast('Collegamento perso: riprovo…'); scheduleReconnect(); } });
+}
+function scheduleReconnect() {
+  clearTimeout(reconnectT);
+  reconnectT = setTimeout(function () { if (closing || (conn && conn.open)) return; if (peer && !peer.destroyed && !peer.disconnected) openConn(); else connect(); }, 2500);
+}
+function send(m) { if (conn && conn.open) conn.send(m); else toast('Non collegato'); }
+function show(remote) { $('vConnect').hidden = remote; $('vRemote').hidden = !remote; window.scrollTo(0, 0); }
+function keepAwake() { try { if (navigator.wakeLock && !wake) navigator.wakeLock.request('screen').then(function (w) { wake = w; w.addEventListener('release', function () { wake = null; }); }).catch(function () {}); } catch (e) {} }
+document.addEventListener('visibilitychange', function () { if (!document.hidden && conn && conn.open) keepAwake(); if (!document.hidden && !closing && !$('vRemote').hidden && !(conn && conn.open)) scheduleReconnect(); });
+$('bConnect').onclick = connect;
+$('code').onkeydown = function (e) { if (e.key == 'Enter') connect(); };
+$('bDisc').onclick = function () { closing = true; try { conn && conn.close(); peer && peer.destroy(); } catch (e) {} aud.srcObject = null; show(false); pill('', 'non collegato'); };
+
+/* ---------- messaggi dal computer ---------- */
+function onMsg(m) {
+  if (!m || typeof m != 'object') return;
+  if (m.t == 'hello') { info = m; buildInst(); buildScales(); if (m.range) { $('rBpm').min = m.range[0]; $('rBpm').max = m.range[1]; } }
+  else if (m.t == 'state') { st = m; render(); }
+  else if (m.t == 'prev') $('prev').src = m.img;
+  else if (m.t == 'arc') renderArc(m.list || []);
+  else if (m.t == 'toast') toast(m.msg);
+  else if (m.t == 'mp3') saveMp3(m);
+}
+function render() {
+  var p = $('bPlay'); p.textContent = st.playing ? '■ STOP' : '▶ PLAY'; p.classList.toggle('on', !!st.playing);
+  var r = $('bRec'); r.classList.toggle('on', !!st.rec); r.textContent = st.rec ? '■ ' + Math.floor(st.recT / 60) + ':' + ('0' + st.recT % 60).slice(-2) : '● REC';
+  if (document.activeElement != $('rBpm')) $('rBpm').value = st.bpm; $('vBpm').textContent = st.bpm;
+  if (document.activeElement != $('rVol')) $('rVol').value = st.volume; $('vVol').textContent = Math.round(st.volume * 100);
+  $('lOnce').classList.toggle('on', !st.loop); $('lLoop').classList.toggle('on', !!st.loop);
+  document.querySelectorAll('[data-out]').forEach(function (b) { b.classList.toggle('on', b.dataset.out == st.out); });
+  document.querySelectorAll('[data-read]').forEach(function (b) { b.classList.toggle('on', b.dataset.read == st.read); });
+  document.querySelectorAll('#inst button').forEach(function (b, i) { b.classList.toggle('off', !!(st.muteC && st.muteC[i])); });
+  if ($('selScale').options.length && document.activeElement != $('selScale')) $('selScale').value = st.scale;
+  $('stSrc').textContent = !st.src ? 'nessuna sorgente' : (st.src == 'cam' ? 'camera' : 'immagine') + ' · A4 ' + (st.sheet ? '✓' : '…') + (st.mode == 'sheet' ? ' · matrice ' + (st.matrix ? '✓' : '…') : '');
+  $('stRead').textContent = { note: 'Note', tratto: 'Tratto', sonograf: 'Sonograf' }[st.read] || '';
+  $('stStep').textContent = st.playing && st.step ? 'passo ' + st.step + '/16' : '';
+}
+function buildInst() {
+  var el = $('inst'); el.innerHTML = '';
+  (info.inst || []).forEach(function (x, i) { var b = document.createElement('button'); b.innerHTML = '<i style="background:' + x.color + '"></i>' + x.name; b.onclick = function () { send({ t: 'mute', i: i, v: !(st.muteC && st.muteC[i]) }); }; el.appendChild(b); });
+}
+function buildScales() { var s = $('selScale'); s.innerHTML = ''; (info.scales || []).forEach(function (n, i) { var o = document.createElement('option'); o.value = i; o.textContent = n; s.appendChild(o); }); s.value = st.scale; }
+function renderArc(list) {
+  var el = $('arc'); if (!list.length) return;
+  el.innerHTML = '';
+  list.forEach(function (o) {
+    var d = new Date(o.date), it = document.createElement('div'); it.className = 'it';
+    it.innerHTML = '<div class="grow"><b></b><span>' + Math.floor(o.dur / 60) + ':' + ('0' + o.dur % 60).slice(-2) + ' · ' + o.bpm + ' bpm · ' + d.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' }) + '</span></div><button class="btn">MP3</button>';
+    it.querySelector('b').textContent = o.name;
+    it.querySelector('button').onclick = function () { this.textContent = '…'; send({ t: 'mp3', id: o.id }); var b = this; setTimeout(function () { b.textContent = 'MP3'; }, 4000); };
+    el.appendChild(it);
+  });
+}
+function saveMp3(m) {
+  var blob = new Blob([m.data], { type: 'audio/mpeg' }), name = m.name || 'inkody.mp3';
+  /* iPhone / Android: il foglio "Condividi" permette di salvarlo in File, mandarlo, ecc. Altrimenti download */
+  try { var f = new File([blob], name, { type: 'audio/mpeg' }); if (navigator.canShare && navigator.canShare({ files: [f] })) { navigator.share({ files: [f], title: name }).catch(function () { dl(blob, name); }); return; } } catch (e) {}
+  dl(blob, name);
+}
+function dl(blob, name) { var u = URL.createObjectURL(blob), a = document.createElement('a'); a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(u); }, 8000); toast('MP3 pronto: ' + name); }
+
+/* ---------- comandi ---------- */
+$('bPlay').onclick = function () { unlockAudio(); send({ t: 'cmd', c: 'toggle' }); };
+$('bRestart').onclick = function () { unlockAudio(); send({ t: 'cmd', c: 'restart' }); };
+$('bRec').onclick = function () { unlockAudio(); send({ t: 'cmd', c: 'rec' }); };
+$('lOnce').onclick = function () { send({ t: 'cmd', c: 'loop', v: false }); };
+$('lLoop').onclick = function () { send({ t: 'cmd', c: 'loop', v: true }); };
+var bpmT = null; $('rBpm').oninput = function () { var v = +this.value; $('vBpm').textContent = v; clearTimeout(bpmT); bpmT = setTimeout(function () { send({ t: 'set', k: 'bpm', v: v }); }, 60); };
+var volT = null; $('rVol').oninput = function () { var v = +this.value; $('vVol').textContent = Math.round(v * 100); clearTimeout(volT); volT = setTimeout(function () { send({ t: 'set', k: 'volume', v: v }); }, 60); };
+document.querySelectorAll('[data-out]').forEach(function (b) { b.onclick = function () { unlockAudio(); send({ t: 'set', k: 'out', v: b.dataset.out }); }; });
+document.querySelectorAll('[data-read]').forEach(function (b) { b.onclick = function () { send({ t: 'set', k: 'read', v: b.dataset.read }); }; });
+$('selScale').onchange = function () { send({ t: 'set', k: 'scale', v: +this.value }); };
+$('bCam').onclick = function () { send({ t: 'cmd', c: 'cam' }); };
+$('bFind').onclick = function () { send({ t: 'cmd', c: 'find' }); };
+$('bRot').onclick = function () { send({ t: 'cmd', c: 'rot' }); };
+/* disegno dal telefono: lo rimpicciolisco (lato lungo 1800 px, JPEG) prima di mandarlo */
+$('file').onchange = function () {
+  var f = this.files[0]; this.value = ''; if (!f) return;
+  toast('Mando il disegno…');
+  var url = URL.createObjectURL(f), im = new Image();
+  im.onload = function () {
+    var k = Math.min(1, 1800 / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement('canvas');
+    c.width = Math.round(im.naturalWidth * k); c.height = Math.round(im.naturalHeight * k);
+    var g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
+    c.toBlob(function (b) { b.arrayBuffer().then(function (ab) { send({ t: 'img', name: f.name, mime: 'image/jpeg', data: ab }); toast('Disegno mandato al computer'); }); }, 'image/jpeg', .9);
+  };
+  im.onerror = function () { toast('Immagine non leggibile'); };
+  im.src = url;
+};
+
+/* ---------- QR dentro l'app (serve quando Inkody è installata sulla Home) ---------- */
+var scanStream = null, scanning = false;
+$('bScan').onclick = function () {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { toast('Camera non disponibile: scrivi il codice'); return; }
+  loadJsQr(function () {
+    navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false }).then(function (s) {
+      scanStream = s; var v = $('scanV'); v.srcObject = s; v.play(); $('scan').hidden = false; scanning = true; requestAnimationFrame(scanTick);
+    }).catch(function () { toast('Permesso camera negato: scrivi il codice'); });
+  });
+};
+function loadJsQr(cb) { if (window.jsQR) return cb(); var s = document.createElement('script'); s.src = '../vendor/jsQR.js'; s.onload = cb; s.onerror = function () { toast('Lettore QR non caricato'); }; document.head.appendChild(s); }
+var sc = document.createElement('canvas'), sg = sc.getContext('2d', { willReadFrequently: true });
+function scanTick() {
+  if (!scanning) return;
+  var v = $('scanV');
+  if (v.videoWidth) {
+    var k = Math.min(1, 640 / v.videoWidth); sc.width = v.videoWidth * k; sc.height = v.videoHeight * k; sg.drawImage(v, 0, 0, sc.width, sc.height);
+    var r = jsQR(sg.getImageData(0, 0, sc.width, sc.height).data, sc.width, sc.height, { inversionAttempts: 'dontInvert' });
+    if (r && r.data) { var m = /[?&]c=([a-z0-9]{6})/i.exec(r.data) || /^([a-z0-9]{6})$/i.exec(r.data.trim()); if (m) { stopScan(); $('code').value = m[1].toUpperCase(); toast('Codice letto: ' + m[1].toUpperCase()); return; } }
+  }
+  requestAnimationFrame(scanTick);
+}
+function stopScan() { scanning = false; $('scan').hidden = true; if (scanStream) scanStream.getTracks().forEach(function (t) { t.stop(); }); scanStream = null; }
+$('scanX').onclick = stopScan;
+
+/* ---------- installazione ---------- */
+var standalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone, deferred = null;
+if (!standalone) {
+  var ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
+  $('installTip').hidden = false;
+  $('installTxt').innerHTML = ios ? 'In Safari tocca <b>Condividi</b> e poi <b>Aggiungi alla schermata Home</b>: Inkody si apre come un\'app.' : 'Nel menu del browser scegli <b>Installa app</b> o <b>Aggiungi a schermata Home</b>.';
+}
+window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); deferred = e; $('bInstall').hidden = false; });
+$('bInstall').onclick = function () { if (deferred) { deferred.prompt(); deferred = null; $('bInstall').hidden = true; } };
+if ('serviceWorker' in navigator && location.protocol == 'https:') navigator.serviceWorker.register('sw.js').catch(function () {});
+
+if (codeV && qs.get('c')) $('connMsg').textContent = 'Codice ' + codeV.toUpperCase() + ' dal QR: premi Connetti al computer.';
+window.INKODY = { get st() { return st; }, get conn() { return conn; }, connect: connect, send: send };
+})();
+</script>
+</body>
+</html>
