@@ -166,7 +166,8 @@ kbd{font:12px var(--mono);border:1px solid var(--line);border-radius:5px;padding
 .inkbtn.midib{background:var(--card);color:var(--ink)}
 #midiModal{position:fixed;inset:0;background:rgba(10,10,10,.55);display:flex;align-items:center;justify-content:center;z-index:60;padding:16px}
 #midiModal[hidden]{display:none}
-#audioUnlock[hidden],#bInk[hidden]{display:none!important}
+#audioUnlock[hidden],#bInk[hidden],#silentWarn[hidden]{display:none!important}
+#silentWarn{position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:199;max-width:calc(100vw - 32px);padding:12px 14px 12px 18px;border-radius:14px;background:#141414;color:#fff;font:600 15px/1.35 inherit;box-shadow:0 8px 30px rgba(0,0,0,.25);display:flex;gap:12px;align-items:center}#silentWarn button{border:0;border-radius:10px;padding:8px 12px;background:#e4572e;color:#fff;font:inherit;cursor:pointer}
 #audioUnlock{position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:200;max-width:min(560px,calc(100vw - 32px));padding:14px 18px;border:0;border-radius:14px;background:#e4572e;color:#fff;font:600 15px/1.35 inherit;box-shadow:0 8px 30px rgba(0,0,0,.25);cursor:pointer}
 .midicard{grid-template-columns:1fr;max-width:620px;max-height:88vh;overflow:auto}
 .midil{display:flex;flex-direction:column;gap:4px;margin-top:10px}
@@ -305,7 +306,7 @@ body{padding-bottom:44px}
       <button class="tbtn2" id="bArcTw" title="Fogli salvati: riascolta e scarica in MP3">Archivio <b id="arcN">0</b></button>
     </div>
     <div id="twinWrap"><svg id="twin" role="group" aria-label="Base in cartone interattiva"></svg></div>
-    <div class="twinfoot"><span class="meta" id="twinMeta"></span><span class="hint">Comandi da questo schermo, dalla tastiera del computer o da una tastiera MIDI. L'audio esce dal computer. La pulsantiera in cartone non viene letta.</span></div>
+    <div class="twinfoot"><span class="meta" id="twinMeta"></span><span class="hint">Comandi da questo schermo, dalla tastiera del computer o da una tastiera MIDI. L'audio esce dal computer.</span></div>
   </section>
 </main>
 
@@ -474,11 +475,13 @@ body{padding-bottom:44px}
       <div class="inkst" id="midiDev">MIDI spento</div>
       <p class="small" style="margin:8px 0 4px;font-size:13.5px;line-height:1.5">Premi <b>Impara</b> accanto a una funzione, poi tocca il tasto o il pad (per le azioni) oppure muovi lo slider o la manopola (per i valori). Resta salvato in questo browser. Funziona in Chrome ed Edge.</p>
       <div class="inkst">ultimo segnale: <b id="midiLast">—</b></div>
+      <div class="inkst">ultimo comando: <b id="midiAct">—</b></div>
       <div class="midil" id="midiList"></div>
       <div class="inkacts"><button class="btn" id="midiOn">Attiva MIDI</button><button class="btn" id="midiClear">Togli tutte</button><button class="btn" id="midiClose">Chiudi</button></div>
     </div>
   </div>
 </div>
+<div id="silentWarn" hidden><span id="silentWhy"></span> <button id="silentFix">Rimetti il suono</button></div>
 <button id="audioUnlock" hidden>🔊 Sta suonando ma il browser tiene l'audio spento. Clicca qui (o un punto qualsiasi della pagina) per accenderlo.</button>
 <script src="vendor/peerjs.min.js"></script>
 <script src="vendor/qrcode.js"></script>
@@ -733,8 +736,8 @@ function whiteOf(samples) { /* 80° percentile per canale = colore della carta *
   }
   return out;
 }
-function hsv(rgb, wb) {
-  var r = Math.min(1.15, rgb[0] / wb[0]), g = Math.min(1.15, rgb[1] / wb[1]), b = Math.min(1.15, rgb[2] / wb[2]);
+function hsv(rgb, wb) { return hsvN(Math.min(1.15, rgb[0] / wb[0]), Math.min(1.15, rgb[1] / wb[1]), Math.min(1.15, rgb[2] / wb[2])); }
+function hsvN(r, g, b) {
   var mx = Math.max(r, g, b), mn = Math.min(r, g, b), dl = mx - mn, h = 0;
   if (dl > 1e-6) { if (mx == r) h = 60 * (((g - b) / dl) % 6); else if (mx == g) h = 60 * ((b - r) / dl + 2); else h = 60 * ((r - g) / dl + 4); }
   if (h < 0) h += 360;
@@ -747,21 +750,76 @@ function inkLevel(rgb, wb) { var q = hsv(rgb, wb); return (1 - Math.min(1, q[2])
 
 /* ---------------- lettura del foglio ---------------- */
 var wbSheet = [255, 255, 255], wbMatrix = [255, 255, 255], wbPanel = [255, 255, 255], debugPts = [];
+/* bianco della carta VICINO: griglia 8 × 6 sul foglio (90° percentile di luminosità per riquadro). Toglie ombre e luce che cala
+   verso un lato (camera bassa, cornice nera che fa ombra sul bordo). Un riquadro tutto disegnato prende il bianco generale. */
+var wbTiles = null, TWN = 8, THN = 6;
+function lumOf(c) { return c[0] * .3 + c[1] * .59 + c[2] * .11; }
+function buildWhiteMap(R, glob) {
+  var t = [], gl = lumOf(glob);
+  for (var ty = 0; ty < THN; ty++) for (var tx = 0; tx < TWN; tx++) {
+    var arr = [];
+    for (var j = 0; j < 6; j++) for (var i = 0; i < 6; i++) { var q = rgbAt(R.x + (tx + (i + .5) / 6) * R.w / TWN, R.y + (ty + (j + .5) / 6) * R.h / THN); if (q) arr.push(q); }
+    arr.sort(function (a, b) { return lumOf(a) - lumOf(b); });
+    var w = arr.length > 8 ? arr[Math.floor(arr.length * .9)] : glob;
+    if (lumOf(w) < gl * .72) w = glob;
+    t.push([Math.max(40, w[0]), Math.max(40, w[1]), Math.max(40, w[2])]);
+  }
+  return t;
+}
+function wbAt(R, x, y) {
+  if (!wbTiles) return wbSheet;
+  var fx = Math.max(0, Math.min(TWN - 1, (x - R.x) / R.w * TWN - .5)), fy = Math.max(0, Math.min(THN - 1, (y - R.y) / R.h * THN - .5));
+  var x0 = Math.floor(fx), y0 = Math.floor(fy), x1 = Math.min(TWN - 1, x0 + 1), y1 = Math.min(THN - 1, y0 + 1), ax = fx - x0, ay = fy - y0, o = [0, 0, 0];
+  var a = wbTiles[y0 * TWN + x0], b = wbTiles[y0 * TWN + x1], c = wbTiles[y1 * TWN + x0], d = wbTiles[y1 * TWN + x1];
+  for (var k = 0; k < 3; k++) o[k] = (a[k] * (1 - ax) + b[k] * ax) * (1 - ay) + (c[k] * (1 - ax) + d[k] * ax) * ay;
+  return o;
+}
+var bassTh = null, satTh = null; /* soglia del nero adattata alla foto (tratti sottili e sfocati diventano grigi) */
 function readSheet() {
   var R = L.read, cw = R.w / COLS, rh = R.h / ROWS, samples = [], c, r, k;
   for (c = 2; c < COLS; c += 4) for (r = 3; r < ROWS; r += 6) { var sm = rgbAt(R.x + (c + .5) * cw, R.y + (r + .5) * rh); if (sm) samples.push(sm); }
   if (samples.length < 50) return;
   wbSheet = whiteOf(samples);
-  if (S.read != 'note') { readFine(wbSheet); return; }
+  wbTiles = buildWhiteMap(R, wbSheet);
+  if (S.read != 'note') { bassTh = satTh = null; readFine(wbSheet); return; }
   if (S.debug) debugPts = [];
+  /* 1º passaggio: per ogni casella e per 3 posizioni in orizzontale prendo il punto PIÙ inchiostrato tra 3 in verticale
+     (un tratto sottile che cade tra due righe di lettura non si perde più) */
+  var NQ = COLS * ROWS * 3, Qh = new Float32Array(NQ), Qs = new Float32Array(NQ), Qv = new Float32Array(NQ), Qok = new Uint8Array(NQ), hS = new Uint32Array(200), hV = new Uint32Array(200), nOk = 0, nV = 0;
+  var D = img.data, IW = img.width, IHh = img.height, h0 = H[0], h1 = H[1], h2 = H[2], h3 = H[3], h4 = H[4], h5 = H[5], h6 = H[6], h7 = H[7], h8 = H[8];
+  for (c = 0; c < COLS; c++) for (r = 0; r < ROWS; r++) {
+    var yc = R.y + (r + .5) * rh, wb = wbAt(R, R.x + (c + .5) * cw, yc), iwr = 1 / wb[0], iwg = 1 / wb[1], iwb = 1 / wb[2];
+    for (k = 0; k < 3; k++) {
+      var xk = R.x + (c + (k + .5) / 3) * cw, bestI = -1, br = 0, bg = 0, bb = 0, qi = (c * ROWS + r) * 3 + k;
+      for (var dy = -1; dy <= 1; dy++) {
+        var yy = yc + dy * rh / 3, ww = h6 * xk + h7 * yy + h8, u = ((h0 * xk + h1 * yy + h2) / ww) | 0, v = ((h3 * xk + h4 * yy + h5) / ww) | 0;
+        if (u < 0 || v < 0 || u >= IW - 1 || v >= IHh - 1) continue;
+        var i0 = (v * IW + u) * 4, j0 = i0 + IW * 4;
+        var rr = Math.min(1.15, (D[i0] + D[i0 + 4] + D[j0] + D[j0 + 4]) * .25 * iwr), gg = Math.min(1.15, (D[i0 + 1] + D[i0 + 5] + D[j0 + 1] + D[j0 + 5]) * .25 * iwg), bl = Math.min(1.15, (D[i0 + 2] + D[i0 + 6] + D[j0 + 2] + D[j0 + 6]) * .25 * iwb);
+        var mx = rr > gg ? (rr > bl ? rr : bl) : (gg > bl ? gg : bl), mn = rr < gg ? (rr < bl ? rr : bl) : (gg < bl ? gg : bl), ink = (1 - (mx < 1 ? mx : 1)) + (mx > 0 ? (mx - mn) / mx : 0) * .8;
+        if (ink > bestI) { bestI = ink; br = rr; bg = gg; bb = bl; }
+      }
+      if (bestI < 0) continue;
+      var q = hsvN(br, bg, bb);
+      Qok[qi] = 1; Qh[qi] = q[0]; Qs[qi] = q[1]; Qv[qi] = q[2]; nOk++; hS[Math.min(199, (q[1] * 200) | 0)]++; if (q[1] < .2) { nV++; hV[Math.min(199, (Math.min(1, q[2]) * 199) | 0)]++; }
+    }
+  }
+  /* nero adattivo: se il segno più scuro del foglio è solo grigio (foto sfocata, pennarello sottile), alzo la soglia fino a metà
+     strada tra quel grigio e la carta, con un tetto per non prendere le ombre */
+  function qh(hist, n, f) { var lim = n * f, acc = 0; for (var b = 0; b < 200; b++) { acc += hist[b]; if (acc > lim) return (b + .5) / 200; } return 1; }
+  var dark = nV ? qh(hV, nV, .004) * 200 / 199 : 1, base = .40 + S.sens * .1;
+  /* colori adattivi: quanto "colore" ha la carta da sola (rumore della camera) decide da dove parte un pennarello chiaro */
+  var satNoise = nOk ? qh(hS, nOk, .9) : .1;
+  satTh = Math.max(.13, Math.min(.24 - S.sens * .08, satNoise * 1.5 + .05));
+  bassTh = dark < .62 ? Math.max(base, Math.min(.62, (dark + .92) / 2 - .04)) : base;
   for (c = 0; c < COLS; c++) {
     var cls = new Int8Array(ROWS).fill(-1), votes = new Uint8Array(ROWS), inked = 0, ok = true;
     for (r = 0; r < ROWS; r++) {
-      var cnt = [0, 0, 0, 0, 0], y = R.y + (r + .5) * rh;
+      var cnt = [0, 0, 0, 0, 0];
       for (k = 0; k < 3; k++) {
-        var rgb = rgbAt(R.x + (c + (k + .5) / 3) * cw, y);
-        if (!rgb) { ok = false; continue; }
-        var ci = classify(rgb, wbSheet); if (ci >= 0) cnt[ci]++;
+        var qj = (c * ROWS + r) * 3 + k;
+        if (!Qok[qj]) { ok = false; continue; }
+        var ci = classifyQ([Qh[qj], Qs[qj], Qv[qj]]); if (ci >= 0) cnt[ci]++;
       }
       var best = -1, bv = 0;
       for (k = 0; k < NI; k++) if (cnt[k] > bv) { bv = cnt[k]; best = k; }
@@ -2090,7 +2148,7 @@ function rms(an) { an.getFloatTimeDomainData(probeBuf); var s2 = 0; for (var i =
 function audioHealth() {
   if (!AC) return;
   if (AC.state != 'running' && AC.state != 'closed') { if (S.playing) { audioFix.resumes++; AC.resume().catch(function () {}); } showUnlock(S.playing); return; }
-  showUnlock(false);
+  showUnlock(false); silentWarn();
   if (!S.playing || !probeA || !probeB) { deadSince = 0; return; }
   var a = rms(probeA), b = rms(probeB);
   if (isNaN(a) || isNaN(b)) { rebuildAudio('valori NaN nel mix'); deadSince = 0; return; }
@@ -2100,8 +2158,21 @@ function audioHealth() {
 setInterval(audioHealth, 500);
 /* Il browser non lascia partire l'audio senza un clic/tasto sulla pagina (un messaggio MIDI non conta).
    Se si preme play dal MIDI prima di aver toccato la pagina, compare un avviso: un clic qualsiasi accende l'audio. */
+/* suona ma non si può sentire: lo dico sullo schermo con il motivo (prima bastava un pad MIDI finito sul volume) */
+function silentWarn() {
+  var w = $('silentWarn'); if (!w) return; var why = '';
+  if (S.playing) {
+    if (S.volume < .03) why = 'Il volume è a zero';
+    else if (S.muteC.every(Boolean) && S.muteD.every(Boolean)) why = 'Tutti gli strumenti e le percussioni sono muti';
+  }
+  w.hidden = !why; if (why && w.dataset.why != why) { w.dataset.why = why; $('silentWhy').textContent = why; logEvent('⚠ ' + why); }
+  if (!why) w.dataset.why = '';
+}
 function showUnlock(on) { var u = $('audioUnlock'); if (u) u.hidden = !on; }
 function unlockAudio() { if (!AC) { if (S.playing || document.querySelector('#audioUnlock:not([hidden])')) initAudio(); return; } if (AC.state != 'running') AC.resume().then(function () { showUnlock(false); renderUI(); }).catch(function () {}); }
+setTimeout(function () { var b = $('silentFix'); if (b) b.onclick = function () { if (S.volume < .03) { S.volume = .8; if (AC) SOUND4.setVolume(.8); if ($('rVol')) $('rVol').value = .8; saveTeacher(); }
+  if (S.muteC.every(Boolean) && S.muteD.every(Boolean)) { S.muteC.forEach(function (m, i) { setMute('c', i, false, 'schermo'); }); S.muteD.forEach(function (m, i) { setMute('d', i, false, 'schermo'); }); }
+  renderUI(); silentWarn(); }; }, 0);
 ['pointerdown', 'keydown', 'touchend'].forEach(function (ev) { window.addEventListener(ev, unlockAudio, true); });
 function applyMutes() {
   S.muteC.forEach(function (m, i) { SOUND4.setExtMute('c', i, m); }); S.muteD.forEach(function (m, i) { SOUND4.setExtMute('d', i, m); });
@@ -2158,12 +2229,16 @@ function scheduleCol(c, t) {
     playNote(n.i, m, t, len * cd * .96); started++;
   }
 }
+/* anticipo adattivo: se la pagina si blocca (lettura camera, disegno) per X ms, programmo le note almeno X ms + margine in avanti,
+   così una pausa del programma non diventa un buco nel suono */
+var tickLast = 0, tickGap = 0, LOOKAHEAD = .22;
 function tick() {
   if (!AC) return;
+  var tn = performance.now(); if (tickLast) { var gp = (tn - tickLast) / 1000; tickGap = Math.max(gp, tickGap * .997); LOOKAHEAD = Math.max(.22, Math.min(.9, tickGap * 1.4 + .1)); } tickLast = tn;
   /* se la pagina è rimasta ferma (scheda in secondo piano, lettura camera lenta) non recupero le colonne perse tutte insieme: salto avanti a tempo */
   if (S.playing && stopAt == null && nextTime < AC.currentTime - .03) { var cd0 = colDur(), miss = Math.ceil((AC.currentTime - nextTime) / cd0); audioFix.lagSkips++;
     nextTime += miss * cd0; nextCol += miss; if (nextCol >= COLS) { if (S.loop) nextCol %= COLS; else { stopAt = AC.currentTime; nextCol = COLS; } } }
-  while (S.playing && stopAt == null && nextTime < AC.currentTime + .22) { /* 220 ms di anticipo: una lettura lenta non fa saltare note */
+  while (S.playing && stopAt == null && nextTime < AC.currentTime + LOOKAHEAD) { /* 220 ms di anticipo: una lettura lenta non fa saltare note */
     /* una nota sbagliata (valore non valido da una lettura) non deve bloccare lo scheduler: prima un errore qui lasciava la barra andare senza suono */
     try { scheduleCol(nextCol, nextTime + swingOff(nextCol)); } catch (e) { audioFix.errors = (audioFix.errors || 0) + 1; if (audioFix.errors < 4) logEvent('⚠ colonna ' + nextCol + ' saltata: ' + e.message); }
     queue.push({ c: nextCol, t: nextTime, d: colDur() }); if (queue.length > 80) queue.shift();
@@ -2174,7 +2249,7 @@ function tick() {
 }
 function startPlay() { logEvent('▶ START');
   initAudio(); nextCol = 0; nextTime = AC.currentTime + .08; queue = []; stopAt = null; S.playing = true;
-  clock.start(); tick(); renderUI(); if (AC.state != 'running') showUnlock(true);
+  tickLast = 0; clock.start(); tick(); renderUI(); if (AC.state != 'running') showUnlock(true);
 }
 /* orologio dello scheduler in un Worker: setInterval nella pagina viene rallentato a 1 volta al secondo quando la scheda è in secondo piano */
 var clock = (function () {
@@ -2617,6 +2692,7 @@ function fingerSvg(p) {
     '<path d="M-6 14 q6 2.4 12 0 M-6.6 26 q6.6 2.4 13.2 0" fill="none" stroke="#b9876a" stroke-width=".5"/></g>';
 }
 function fingerLayer() {
+  return ''; /* v6: pulsantiera non mostrata */
   var now = performance.now(), s = '';
   ['play', 'restart'].forEach(function (key) { var cam = padState[key] && padState[key].on; if (cam || (fingerUntil[key] || 0) > now) s += fingerSvg(L.pads[key]); });
   return s;
@@ -2638,11 +2714,13 @@ function twHits() {
 }
 function buildTwin() {
   var pad = 8;
-  twin.setAttribute('viewBox', (-pad) + ' ' + (-pad) + ' ' + (L.board.w + 2 * pad) + ' ' + (L.board.h + 2 * pad));
+  /* v6: niente pulsantiera in cartone nel gemello: mostro solo matrice e foglio (la pulsantiera sta sotto il foglio e resta fuori) */
+  var vh = Math.min(L.board.h, L.sheet.y + L.sheet.h + 18);
+  twin.setAttribute('viewBox', (-pad) + ' ' + (-pad) + ' ' + (L.board.w + 2 * pad) + ' ' + (vh + pad));
   twin.innerHTML = twDefs() + twStatic() + '<g id="twDyn"></g><g id="twHead" style="display:none"><rect id="twGlow" x="0" y="0" width="10" height="10" fill="url(#twLed)"/><rect id="twCore" x="0" y="0" width="1.4" height="10" fill="#ffc21a"/></g>' + twHits() + '<g id="twFinger" style="pointer-events:none"></g>';
   updateTwin.fl = null;
   twDyn = $('twDyn'); twHead = $('twHead'); twSig = '';
-  $('twinMeta').textContent = 'base ' + Math.round(L.board.w) + ' × ' + Math.round(L.board.h) + ' mm · dal lato camera: matrice 297 × 74 · A4 297 × 210 · pulsantiera';
+  $('twinMeta').textContent = 'base ' + Math.round(L.board.w) + ' × ' + Math.round(L.board.h) + ' mm · dal lato camera: matrice 297 × 74 · A4 297 × 210';
   bindTwin();
 }
 function updateTwin() {
@@ -2941,7 +3019,7 @@ buildUI(); readLoop(); requestAnimationFrame(frameLoop);
 logEvent('pronto · base ' + L.board.w + '×' + L.board.h + ' mm · ' + (S.hand == 'right' ? 'destrimano' : 'mancino'));
 function classifyQ(q) {
   var h = q[0], s = q[1], v = q[2], sens = S.sens;
-  if (s > 0.24 - sens * 0.08 && v > 0.16) { /* 0,24: i pennarelli chiari (verde acqua, azzurro) sotto luce calda restano poco saturi */
+  if (s > (satTh != null ? satTh : 0.24 - sens * 0.08) && v > 0.16) { /* 0,24: i pennarelli chiari (verde acqua, azzurro) sotto luce calda restano poco saturi */
     if (h < 22 || h >= 300) return IDX.guitar;
     if (h < 40) return h < 31 ? IDX.guitar : IDX.violin;
     if (h < 78) return IDX.violin;
@@ -2949,7 +3027,10 @@ function classifyQ(q) {
     if (h < 270) return IDX.piano;
     return IDX.piano;
   }
-  if (v < 0.40 + sens * 0.1) return IDX.bass;
+  var bt = bassTh != null ? bassTh : 0.40 + sens * 0.1;
+  /* pennarello blu scuro o rosso scuro, piccolo e sfocato: scuro ma con un po' di colore. Il nero (carta bilanciata sul bianco) resta neutro. */
+  if (v < bt && s > 0.15 && v > 0.12) { if (h >= 200 && h < 268) return IDX.piano; if (h < 18 || h >= 330) return IDX.guitar; }
+  if (v < bt) return IDX.bass;
   return -1;
 }
 function expectedStrip() {
@@ -3475,6 +3556,7 @@ function toMp3(blob, prog) {
 var MIDI = (function () {
   var KEY = 'lettore-v6-midi', access = null, map = {}, learning = null, last = '', ccPrev = {}, throttle = {}, enabled = false;
   try { map = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; enabled = localStorage.getItem(KEY + '-on') == '1'; } catch (e) {}
+  var fixedOnLoad = [];
   function save() { try { localStorage.setItem(KEY, JSON.stringify(map)); localStorage.setItem(KEY + '-on', enabled ? '1' : '0'); } catch (e) {} }
   var READS = ['note', 'tratto', 'sonograf'];
   function tr() { return (L.transposeRange || 6); }
@@ -3501,15 +3583,15 @@ var MIDI = (function () {
     { id: 'trD', name: 'Trasporta −1', kind: 'btn', run: function () { setTuning('transpose', Math.max(-tr(), S.transpose - 1)); } },
     { id: 'find', name: 'Cerca di nuovo il foglio', kind: 'btn', run: function () { manualPts = null; findSheet(); logEvent('MIDI: cerco di nuovo il foglio'); } },
     { id: 'rot', name: 'Ruota 180°', kind: 'btn', run: function () { $('bRot').click(); } },
-    { id: 'bpm', name: 'Tempo (60–240 bpm)', kind: 'val', run: function (v) { setTuning('bpm', L.speedRange[0] + v * (L.speedRange[1] - L.speedRange[0])); } },
-    { id: 'vol', name: 'Volume', kind: 'val', run: function (v) { S.volume = v; if (AC) SOUND4.setVolume(v); $('rVol').value = v; saveTeacher(); renderUI(); } },
-    { id: 'trV', name: 'Trasporta (slider)', kind: 'val', run: function (v) { setTuning('transpose', Math.round(-tr() + v * 2 * tr())); } },
-    { id: 'scaleV', name: 'Scala (slider)', kind: 'val', run: function (v) { setTuning('scale', Math.min(L.scales.length - 1, Math.floor(v * L.scales.length))); } },
-    { id: 'readV', name: 'Lettura (slider: Note · Tratto · Sonograf)', kind: 'val', run: function (v) { setTuning('read', READS[Math.min(2, Math.floor(v * 3))]); } }
+    { id: 'bpm', name: 'Tempo (60–240 bpm)', kind: 'val', get: function () { return (S.bpm - L.speedRange[0]) / (L.speedRange[1] - L.speedRange[0]); }, run: function (v) { setTuning('bpm', L.speedRange[0] + v * (L.speedRange[1] - L.speedRange[0])); } },
+    { id: 'vol', name: 'Volume', kind: 'val', get: function () { return S.volume; }, run: function (v) { S.volume = v; if (AC) SOUND4.setVolume(v); $('rVol').value = v; saveTeacher(); renderUI(); } },
+    { id: 'trV', name: 'Trasporta (slider)', kind: 'val', steps: 13, get: function () { return (S.transpose + tr()) / (2 * tr()); }, run: function (v) { setTuning('transpose', Math.round(-tr() + v * 2 * tr())); } },
+    { id: 'scaleV', name: 'Scala (slider)', kind: 'val', steps: 13, get: function () { return (S.scale + .5) / L.scales.length; }, run: function (v) { setTuning('scale', Math.min(L.scales.length - 1, Math.floor(v * L.scales.length))); } },
+    { id: 'readV', name: 'Lettura (slider: Note · Tratto · Sonograf)', kind: 'val', steps: 3, get: function () { return (READS.indexOf(S.read) + .5) / 3; }, run: function (v) { setTuning('read', READS[Math.min(2, Math.floor(v * 3))]); } }
   ];
   function muteT(i) { if (i < S.muteC.length) setMute('c', i, !S.muteC[i], 'MIDI'); }
   function muteD(i) { if (i < S.muteD.length) setMute('d', i, !S.muteD[i], 'MIDI'); }
-  var pendMode = null; /* dopo aver imparato un pulsante CC: capisco se è "momentaneo" (127 poi 0) o "a levetta" (127, poi 0 alla pressione dopo) */
+  var pendMode = null, lrn = null, armed = {}, lastV = {}, lastSet = {}, hintT = {}; /* dopo aver imparato un pulsante CC: capisco se è "momentaneo" (127 poi 0) o "a levetta" (127, poi 0 alla pressione dopo) */
   function fById(id) { return F.filter(function (f) { return f.id == id; })[0]; }
   function label(a) { if (!a) return '—'; return (a.t == 'note' ? 'Nota ' + noteName(a.n) : a.t == 'cc' ? 'CC ' + a.n : 'Pitch bend') + ' · can. ' + (a.ch + 1); }
   function noteName(n) { return ['Do', 'Do#', 'Re', 'Mib', 'Mi', 'Fa', 'Fa#', 'Sol', 'Lab', 'La', 'Sib', 'Si'][n % 12] + (Math.floor(n / 12) - 1) + ' (' + n + ')'; }
@@ -3526,20 +3608,46 @@ var MIDI = (function () {
     if (pendMode && ev.t == 'cc' && same(pendMode.a, ev) && ev.v < .5) { pendMode.a.mode = 'mom'; clearTimeout(pendMode.h); pendMode = null; save(); return; }
     if (learning) {
       var f = fById(learning);
-      if (f.kind == 'btn' && !(ev.press)) return; /* per un'azione aspetto la pressione */
-      if (f.kind == 'val' && ev.t == 'note') { toast('Per ' + f.name + ' muovi uno slider o una manopola (una nota non ha valori continui)'); return; }
-      Object.keys(map).forEach(function (id) { if (same(map[id], ev) && fById(id).kind == f.kind) delete map[id]; }); /* un controllo = una funzione */
-      map[learning] = { t: ev.t, ch: ev.ch, n: ev.n };
-      if (f.kind == 'btn' && ev.t == 'cc') { var a0 = map[learning]; a0.mode = 'mom'; clearTimeout(pendMode && pendMode.h); pendMode = { a: a0, h: setTimeout(function () { a0.mode = 'tog'; pendMode = null; save(); render(); }, 700) }; }
-      logEvent('MIDI: ' + f.name + ' ← ' + label(ev)); toast(f.name + ' ← ' + label(ev));
-      learning = null; save(); render(); return;
+      if (f.kind == 'btn') {
+        if (!ev.press) return; /* per un'azione aspetto la pressione */
+        assign(f, ev);
+        if (ev.t == 'cc') { var a0 = map[learning]; a0.mode = 'mom'; clearTimeout(pendMode && pendMode.h); pendMode = { a: a0, h: setTimeout(function () { a0.mode = 'tog'; pendMode = null; save(); render(); }, 700) }; }
+        learning = null; lrn = null; save(); render(); return;
+      }
+      /* valori: serve un controllo che si MUOVE davvero (slider, manopola). Un pad o un pulsante manda solo 0 e 127:
+         prima veniva accettato e poi, a ogni pressione, il volume (o il tempo) andava a zero. */
+      if (ev.t == 'note') { toast('Per ' + f.name + ' muovi uno slider o una manopola: un tasto o un pad non va bene'); return; }
+      if (!lrn || !same(lrn.c, ev)) lrn = { c: ev, vals: {}, mid: 0, ext: 0 };
+      var raw = Math.round(ev.v * 127); if (!lrn.vals[raw]) { lrn.vals[raw] = 1; if (raw > 3 && raw < 124) lrn.mid++; else lrn.ext++; }
+      if (lrn.mid >= 3) { assign(f, ev); armed[f.id] = false; learning = null; lrn = null; save(); render(); return; }
+      if (lrn.ext >= 2 && lrn.mid == 0) { toast('Questo è un pulsante (manda solo 0 e 127). Per ' + f.name + ' gira una manopola o muovi uno slider.'); lrn = null; return; }
+      var ma = $('midiList') && $('midiList').querySelector('.learn .ma'); if (ma) ma.textContent = 'continua a muovere…';
+      return;
     }
     F.forEach(function (f) {
       var a = map[f.id]; if (!same(a, ev)) return;
-      if (f.kind == 'btn') { if (ev.press || (a.mode == 'tog' && ev.t == 'cc' && ev.v < .5 && ccPrevWasHigh)) f.run(); }
-      else { var now = performance.now(); if (throttle[f.id] && now - throttle[f.id].t < 35) { clearTimeout(throttle[f.id].h); throttle[f.id].h = setTimeout(function () { f.run(ev.v); }, 40); return; } throttle[f.id] = { t: now }; f.run(ev.v); }
+      if (f.kind == 'btn') { if (ev.press || (a.mode == 'tog' && ev.t == 'cc' && ev.v < .5 && ccPrevWasHigh)) { f.run(); act(f.name); } return; }
+      /* aggancio morbido: lo slider comanda solo dopo essere passato dal valore attuale, così non fa salti (es. volume che crolla a 0) */
+      var cur = f.get ? f.get() : ev.v, tol = f.steps ? .5 / f.steps + .02 : .04;
+      if (armed[f.id] && lastSet[f.id] != null && Math.abs(cur - lastSet[f.id]) > tol) armed[f.id] = false; /* cambiato da schermo o tastiera */
+      if (!armed[f.id]) {
+        var pv = lastV[f.id]; lastV[f.id] = ev.v;
+        if (Math.abs(ev.v - cur) <= tol || (pv != null && (pv - cur) * (ev.v - cur) <= 0)) armed[f.id] = true;
+        else { var now0 = performance.now(); if (!hintT[f.id] || now0 - hintT[f.id] > 2000) { hintT[f.id] = now0; toast(f.name + ': porta il controllo a ' + Math.round(cur * 100) + '% per prenderlo'); } return; }
+      }
+      lastV[f.id] = ev.v;
+      var now = performance.now(), go = function () { f.run(ev.v); lastSet[f.id] = f.get ? f.get() : ev.v; act(f.name + ' ' + Math.round(ev.v * 100) + '%', f.id); };
+      if (throttle[f.id] && now - throttle[f.id].t < 35) { clearTimeout(throttle[f.id].h); throttle[f.id].h = setTimeout(go, 40); return; }
+      throttle[f.id] = { t: now }; go();
     });
   }
+  /* un controllo fisico = una funzione sola (anche tra pulsanti e valori) */
+  function assign(f, ev) {
+    Object.keys(map).forEach(function (id) { if (id != f.id && same(map[id], ev)) { logEvent('MIDI: ' + label(ev) + ' tolto da ' + fById(id).name); delete map[id]; } });
+    map[f.id] = { t: ev.t, ch: ev.ch, n: ev.n }; logEvent('MIDI: ' + f.name + ' ← ' + label(ev)); toast(f.name + ' ← ' + label(ev));
+  }
+  var actT = {};
+  function act(txt, id) { var now = performance.now(); if (id && actT[id] && now - actT[id] < 800) return; if (id) actT[id] = now; logEvent('MIDI → ' + txt); var la = $('midiAct'); if (la) la.textContent = txt; }
   function bind() { if (!access) return; access.inputs.forEach(function (inp) { inp.onmidimessage = onMsg; }); render(); }
   function enable(quiet) {
     if (!navigator.requestMIDIAccess) { if (!quiet) toast('Questo browser non legge il MIDI: usa Chrome o Edge sul computer'); render(); return; }
@@ -3562,7 +3670,7 @@ var MIDI = (function () {
         var nm = f.name; if (/^m\d$/.test(f.id)) { var ins = L.instruments[+f.id[1]]; if (ins) nm = 'Muto ' + ins.name.toLowerCase(); } else if (/^d\d$/.test(f.id)) { var dr = L.drums[+f.id[1]]; if (dr && dr.name) nm = 'Muto ' + dr.name.toLowerCase(); }
         r.innerHTML = '<span class="mn"></span><span class="ma"></span><button class="btn mb">' + (learning == f.id ? 'Annulla' : 'Impara') + '</button><button class="btn mx" title="Togli">×</button>';
         r.querySelector('.mn').textContent = nm; r.querySelector('.ma').textContent = learning == f.id ? (f.kind == 'btn' ? 'premi un tasto o un pad…' : 'muovi uno slider o una manopola…') : label(map[f.id]);
-        r.querySelector('.mb').onclick = function () { if (!access) enable(); learning = learning == f.id ? null : f.id; render(); };
+        r.querySelector('.mb').onclick = function () { if (!access) enable(); learning = learning == f.id ? null : f.id; lrn = null; render(); };
         r.querySelector('.mx').onclick = function () { delete map[f.id]; save(); render(); };
         r.querySelector('.mx').hidden = !map[f.id];
         box.appendChild(r);
@@ -3570,8 +3678,13 @@ var MIDI = (function () {
     });
   }
   function open() { $('midiModal').hidden = false; if (!access && navigator.requestMIDIAccess) enable(true); render(); }
+  /* assegnazioni salvate prima di questa versione: se lo stesso controllo comanda un pulsante E un valore, tengo il pulsante */
+  Object.keys(map).forEach(function (id) { var f = fById(id); if (!f) { delete map[id]; return; } if (f.kind != 'val') return;
+    var clash = Object.keys(map).some(function (o) { var g = fById(o); return g && g.kind == 'btn' && same(map[o], map[id]); });
+    if (clash) { fixedOnLoad.push(f.name + ' (' + label(map[id]) + ')'); delete map[id]; } });
+  if (fixedOnLoad.length) { save(); setTimeout(function () { logEvent('MIDI: tolto ' + fixedOnLoad.join(', ') + ': lo stesso controllo era anche un pulsante'); toast('MIDI: ' + fixedOnLoad.join(', ') + ' tolto perché era anche un pulsante. Riassegnalo a una manopola.'); }, 1500); }
   if (enabled) enable(true);
-  return { open: open, render: render, enable: enable, get map() { return map; }, _msg: function (d) { onMsg({ data: d }); }, learn: function (id) { learning = id; render(); } };
+  return { open: open, render: render, enable: enable, get map() { return map; }, _msg: function (d) { onMsg({ data: d }); }, learn: function (id) { learning = id; lrn = null; render(); } };
 })();
 (function midiUi() {
   $('bMidi').onclick = MIDI.open;
@@ -3580,7 +3693,7 @@ var MIDI = (function () {
   $('midiOn').onclick = function () { MIDI.enable(); };
   $('midiClear').onclick = function () { var b = this; if (b.dataset.armed) { Object.keys(MIDI.map).forEach(function (k) { delete MIDI.map[k]; }); try { localStorage.setItem('lettore-v6-midi', '{}'); } catch (e) {} MIDI.render(); b.textContent = 'Togli tutte'; delete b.dataset.armed; return; } b.dataset.armed = 1; b.textContent = 'Sicuro?'; setTimeout(function () { b.textContent = 'Togli tutte'; delete b.dataset.armed; }, 3000); };
 })();
-window.LETTORE = { S: S, committed: committed, grid: grid, get H() { return H; }, get markers() { return mkCount; }, get L() { return L; }, get rails() { return railRead; }, get strip() { return strip; }, get MX() { return MX; }, setFrame: function (im) { stillImage = im; }, get still() { return stillImage; }, proj: function (x, y) { return H && proj(H, x, y); }, get pads() { return padState; }, get ctlRef() { return ctlRef; }, get ctl() { return { pose: ctlPose, seen: ctlSeen, stable: ctlStable, size: ctlSize, blobs: ctlBlobs, moveN: ctlMoveN, pos: CTL_KEYS.map(function (k) { var p = padPos(k); return [k, +p.x.toFixed(1), +p.y.toFixed(1), +(p.size || 2 * p.r).toFixed(1)]; }) }; }, _dbg: function (f) { return f({ get stripCands() { return stripCands; }, planeSize: planeSize, toPlane: toPlane, get sheetCorners() { return sheetCorners; }, refineQuad1: refineQuad1, get refineDbg() { return refineDbg; }, lastShapes: lastShapes, detectSheet: detectSheet, tplScore: tplScore, tplRegister: tplRegister, mxNormalize: mxNormalize, lastTplTry: lastTplTry, sampleStrip: sampleStrip, strip: strip, MX: MX, ink: mxInk, mask: mxMask, SU: SU, SV: SV, midiOf: midiOf, contMidi: contMidi }); }, loadDemo: loadDemo, setHand: setHand, allGlides: allGlides, hideStart: hideStart, get pads() { return padState; }, knobs: lastKnobAngles, INK: INK, MIDI: MIDI, audio: { get AC() { return AC; }, fix: audioFix, levels: function () { return probeA ? { bus: rms(probeA), out: rms(probeB) } : null; }, get nextCol() { return nextCol; }, rebuild: rebuildAudio } };
+window.LETTORE = { S: S, committed: committed, grid: grid, get H() { return H; }, get markers() { return mkCount; }, get L() { return L; }, get rails() { return railRead; }, get strip() { return strip; }, get MX() { return MX; }, setFrame: function (im) { stillImage = im; }, get still() { return stillImage; }, proj: function (x, y) { return H && proj(H, x, y); }, get pads() { return padState; }, get ctlRef() { return ctlRef; }, get ctl() { return { pose: ctlPose, seen: ctlSeen, stable: ctlStable, size: ctlSize, blobs: ctlBlobs, moveN: ctlMoveN, pos: CTL_KEYS.map(function (k) { var p = padPos(k); return [k, +p.x.toFixed(1), +p.y.toFixed(1), +(p.size || 2 * p.r).toFixed(1)]; }) }; }, _dbg: function (f) { return f({ get stripCands() { return stripCands; }, planeSize: planeSize, toPlane: toPlane, get sheetCorners() { return sheetCorners; }, refineQuad1: refineQuad1, get refineDbg() { return refineDbg; }, lastShapes: lastShapes, detectSheet: detectSheet, tplScore: tplScore, tplRegister: tplRegister, mxNormalize: mxNormalize, lastTplTry: lastTplTry, sampleStrip: sampleStrip, strip: strip, MX: MX, ink: mxInk, mask: mxMask, SU: SU, SV: SV, midiOf: midiOf, contMidi: contMidi }); }, loadDemo: loadDemo, setHand: setHand, allGlides: allGlides, hideStart: hideStart, get pads() { return padState; }, knobs: lastKnobAngles, INK: INK, MIDI: MIDI, audio: { get AC() { return AC; }, fix: audioFix, get lookahead() { return LOOKAHEAD; }, levels: function () { return probeA ? { bus: rms(probeA), out: rms(probeB) } : null; }, get nextCol() { return nextCol; }, rebuild: rebuildAudio } };
 })();
 </script>
 </body>
