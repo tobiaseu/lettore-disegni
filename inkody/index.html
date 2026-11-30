@@ -80,8 +80,9 @@ select.btn{width:100%;appearance:none}
   <section class="card">
     <p class="lbl">Codice del computer</p>
     <input class="code" id="code" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="······" aria-label="Codice di 6 lettere mostrato dal computer">
-    <p class="muted small" style="margin:10px 2px 0">Sul computer apri il lettore v6 e premi <b>Collega Inkody</b>: compaiono un QR e un codice. Telefono e computer sulla stessa rete Wi-Fi.</p>
+    <p class="muted small" style="margin:10px 2px 0">Sul computer apri il lettore v6 e premi <b>Collega Inkody</b>: compaiono un QR e un codice. Telefono e computer sulla stessa rete Wi-Fi. Il telefono fa da camera (come Camo): appoggialo sopra il foglio.</p>
     <div class="row" style="margin-top:12px"><button class="btn grow" id="bScan">Inquadra il QR</button></div>
+    <label class="chk"><input type="checkbox" id="useCam" checked> Usa la camera di questo telefono</label>
     <label class="chk"><input type="checkbox" id="autoGo" checked> Parti subito dopo il collegamento</label>
   </section>
   <button class="big" id="bConnect">Connetti al computer</button>
@@ -124,11 +125,14 @@ select.btn{width:100%;appearance:none}
     <select class="btn" id="selScale" style="margin-top:10px" aria-label="Scala"></select>
   </section>
   <section class="card">
-    <p class="lbl">Disegno</p>
-    <div class="row">
+    <p class="lbl">Camera e disegno</p>
+    <div class="seg" id="camSeg"><button data-cam="phone">Camera telefono</button><button data-cam="pc">Camera computer</button></div>
+    <div class="row" style="margin-top:8px">
       <label class="btn grow" style="text-align:center">Carica un disegno<input type="file" accept="image/*" id="file" hidden></label>
-      <button class="btn grow" id="bCam">Camera del computer</button>
+      <button class="btn" id="bTorch" hidden>Torcia</button>
+      <button class="btn" id="bFlip">Gira camera</button>
     </div>
+    <div class="seg" id="fullSeg" style="margin-top:8px"><button data-full="0">Trova foglio + matrice</button><button data-full="1">Tutta l'inquadratura = A4</button></div>
     <div class="row" style="margin-top:8px"><button class="btn grow" id="bFind">Cerca di nuovo il foglio</button><button class="btn" id="bRot">Ruota 180°</button></div>
   </section>
   <section class="card">
@@ -173,11 +177,40 @@ function playStream(stream) {
 }
 $('bAudio').onclick = function () { $('audioTap').hidden = true; aud.play().catch(function () { toast('Audio bloccato: alza il volume e riprova'); }); };
 
+/* ---------- camera del telefono -> computer (come Camo) ---------- */
+var cam = null, camCallO = null, facing = 'environment', camWanted = false;
+try { $('useCam').checked = localStorage.getItem('inkody-usecam') != '0'; } catch (e) {}
+$('useCam').onchange = function () { try { localStorage.setItem('inkody-usecam', this.checked ? '1' : '0'); } catch (e) {} };
+function startCam() {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return Promise.reject(new Error('camera non disponibile'));
+  stopCam(true);
+  var v = { facingMode: { ideal: facing }, width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 24, max: 30 } };
+  return navigator.mediaDevices.getUserMedia({ video: v, audio: false }).catch(function (e) {
+    if (e && (e.name == 'OverconstrainedError' || e.name == 'TypeError')) return navigator.mediaDevices.getUserMedia({ video: { facingMode: facing }, audio: false });
+    throw e;
+  }).then(function (s) {
+    cam = s; var tr = s.getVideoTracks()[0];
+    if (tr) tr.onended = function () { if (camWanted && !document.hidden) restartCam(); };
+    var caps = tr && tr.getCapabilities ? tr.getCapabilities() : {}; $('bTorch').hidden = !caps.torch;
+    return s;
+  });
+}
+function stopCam(keepWanted) { if (!keepWanted) camWanted = false; if (camCallO) { try { camCallO.close(); } catch (e) {} camCallO = null; } if (cam) { cam.getTracks().forEach(function (t) { t.stop(); }); cam = null; } }
+function callCam() {
+  if (!cam || !peer || !conn || !conn.open) return;
+  if (camCallO) { try { camCallO.close(); } catch (e) {} }
+  camCallO = peer.call('inkody-' + codeV, cam, { metadata: { kind: 'video' } });
+}
+function restartCam() { startCam().then(function () { camWanted = true; callCam(); }).catch(function (e) { toast('Camera del telefono: ' + (e.name == 'NotAllowedError' ? 'permesso negato (Impostazioni > Safari/Chrome > Fotocamera)' : e.message || e.name)); }); }
+function camErr(e) { toast('Camera del telefono non partita: ' + (e && e.name == 'NotAllowedError' ? 'dai il permesso alla fotocamera' : (e && (e.message || e.name)) || 'errore')); }
+
 /* ---------- collegamento ---------- */
 function connect() {
   var c = clean($('code').value);
   if (c.length != 6) { toast('Scrivi il codice di 6 lettere del computer'); $('code').focus(); return; }
   unlockAudio(); codeV = c; wantGo = $('autoGo').checked; closing = false;
+  /* la camera va chiesta dentro il tocco (iPhone): parte subito, viene mandata appena il computer risponde */
+  if ($('useCam').checked && !cam) { camWanted = true; startCam().then(function () { callCam(); }).catch(function (e) { camWanted = false; camErr(e); }); }
   try { localStorage.setItem('inkody-last', c); } catch (e) {}
   if (!window.Peer) { $('connMsg').textContent = 'Libreria di collegamento non caricata: controlla la connessione.'; return; }
   $('bConnect').disabled = true; $('connMsg').textContent = 'Mi collego al computer ' + c.toUpperCase() + '…'; pill('wait', 'collego…');
@@ -197,7 +230,8 @@ function openConn() {
   conn.on('open', function () {
     clearTimeout(to); $('bConnect').disabled = false; $('connMsg').textContent = '';
     pill('ok', 'collegato · ' + codeV.toUpperCase()); show(true); keepAwake();
-    if (wantGo) { send({ t: 'go' }); wantGo = false; }
+    if (cam) callCam();
+    if (wantGo) { send({ t: 'go', phoneCam: camWanted }); wantGo = false; }
   });
   conn.on('data', onMsg);
   conn.on('close', function () { pill('bad', 'scollegato'); if (!closing) { toast('Collegamento perso: riprovo…'); scheduleReconnect(); } });
@@ -209,10 +243,12 @@ function scheduleReconnect() {
 function send(m) { if (conn && conn.open) conn.send(m); else toast('Non collegato'); }
 function show(remote) { $('vConnect').hidden = remote; $('vRemote').hidden = !remote; window.scrollTo(0, 0); }
 function keepAwake() { try { if (navigator.wakeLock && !wake) navigator.wakeLock.request('screen').then(function (w) { wake = w; w.addEventListener('release', function () { wake = null; }); }).catch(function () {}); } catch (e) {} }
-document.addEventListener('visibilitychange', function () { if (!document.hidden && conn && conn.open) keepAwake(); if (!document.hidden && !closing && !$('vRemote').hidden && !(conn && conn.open)) scheduleReconnect(); });
+document.addEventListener('visibilitychange', function () {
+  /* iPhone spegne la camera quando l'app va in secondo piano: al ritorno la riaccendo */
+  if (!document.hidden && camWanted && conn && conn.open && (!cam || cam.getVideoTracks().every(function (t) { return t.readyState == 'ended'; }))) restartCam(); if (!document.hidden && conn && conn.open) keepAwake(); if (!document.hidden && !closing && !$('vRemote').hidden && !(conn && conn.open)) scheduleReconnect(); });
 $('bConnect').onclick = connect;
 $('code').onkeydown = function (e) { if (e.key == 'Enter') connect(); };
-$('bDisc').onclick = function () { closing = true; try { conn && conn.close(); peer && peer.destroy(); } catch (e) {} aud.srcObject = null; show(false); pill('', 'non collegato'); };
+$('bDisc').onclick = function () { closing = true; stopCam(); try { conn && conn.close(); peer && peer.destroy(); } catch (e) {} aud.srcObject = null; show(false); pill('', 'non collegato'); };
 
 /* ---------- messaggi dal computer ---------- */
 function onMsg(m) {
@@ -234,7 +270,9 @@ function render() {
   document.querySelectorAll('[data-read]').forEach(function (b) { b.classList.toggle('on', b.dataset.read == st.read); });
   document.querySelectorAll('#inst button').forEach(function (b, i) { b.classList.toggle('off', !!(st.muteC && st.muteC[i])); });
   if ($('selScale').options.length && document.activeElement != $('selScale')) $('selScale').value = st.scale;
-  $('stSrc').textContent = !st.src ? 'nessuna sorgente' : (st.src == 'cam' ? 'camera' : 'immagine') + ' · A4 ' + (st.sheet ? '✓' : '…') + (st.mode == 'sheet' ? ' · matrice ' + (st.matrix ? '✓' : '…') : '');
+  document.querySelectorAll('[data-cam]').forEach(function (b) { b.classList.toggle('on', b.dataset.cam == st.camFrom); });
+  document.querySelectorAll('[data-full]').forEach(function (b) { b.classList.toggle('on', (b.dataset.full == '1') == !!st.full); });
+  $('stSrc').textContent = (!st.src ? 'nessuna sorgente' : (st.src == 'cam' ? (st.camFrom == 'phone' ? 'camera telefono' : 'camera computer') : 'immagine')) + ' · A4 ' + (st.sheet ? '✓' : '…') + (st.mode == 'sheet' && !st.full ? ' · matrice ' + (st.matrix ? '✓' : '…') : '');
   $('stRead').textContent = { note: 'Note', tratto: 'Tratto', sonograf: 'Sonograf' }[st.read] || '';
   $('stStep').textContent = st.playing && st.step ? 'passo ' + st.step + '/16' : '';
 }
@@ -273,12 +311,19 @@ var volT = null; $('rVol').oninput = function () { var v = +this.value; $('vVol'
 document.querySelectorAll('[data-out]').forEach(function (b) { b.onclick = function () { unlockAudio(); send({ t: 'set', k: 'out', v: b.dataset.out }); }; });
 document.querySelectorAll('[data-read]').forEach(function (b) { b.onclick = function () { send({ t: 'set', k: 'read', v: b.dataset.read }); }; });
 $('selScale').onchange = function () { send({ t: 'set', k: 'scale', v: +this.value }); };
-$('bCam').onclick = function () { send({ t: 'cmd', c: 'cam' }); };
+document.querySelectorAll('[data-cam]').forEach(function (b) { b.onclick = function () {
+  if (b.dataset.cam == 'phone') { camWanted = true; startCam().then(function () { callCam(); }).catch(function (e) { camWanted = false; camErr(e); }); }
+  else { stopCam(); send({ t: 'cmd', c: 'cam' }); }
+}; });
+$('bFlip').onclick = function () { facing = facing == 'environment' ? 'user' : 'environment'; if (cam || camWanted) restartCam(); else toast(facing == 'user' ? 'Userò la camera frontale' : 'Userò la camera posteriore'); };
+$('bTorch').onclick = function () { var tr = cam && cam.getVideoTracks()[0]; if (!tr) return; var on = !$('bTorch').classList.contains('on'); tr.applyConstraints({ advanced: [{ torch: on }] }).then(function () { $('bTorch').classList.toggle('on', on); }).catch(function () { toast('Torcia non disponibile'); }); };
+document.querySelectorAll('[data-full]').forEach(function (b) { b.onclick = function () { send({ t: 'set', k: 'full', v: b.dataset.full == '1' }); }; });
 $('bFind').onclick = function () { send({ t: 'cmd', c: 'find' }); };
 $('bRot').onclick = function () { send({ t: 'cmd', c: 'rot' }); };
 /* disegno dal telefono: lo rimpicciolisco (lato lungo 1800 px, JPEG) prima di mandarlo */
 $('file').onchange = function () {
   var f = this.files[0]; this.value = ''; if (!f) return;
+  stopCam();
   toast('Mando il disegno…');
   var url = URL.createObjectURL(f), im = new Image();
   im.onload = function () {
@@ -328,7 +373,7 @@ $('bInstall').onclick = function () { if (deferred) { deferred.prompt(); deferre
 if ('serviceWorker' in navigator && location.protocol == 'https:') navigator.serviceWorker.register('sw.js').catch(function () {});
 
 if (codeV && qs.get('c')) $('connMsg').textContent = 'Codice ' + codeV.toUpperCase() + ' dal QR: premi Connetti al computer.';
-window.INKODY = { get st() { return st; }, get conn() { return conn; }, connect: connect, send: send };
+window.INKODY = { get st() { return st; }, get conn() { return conn; }, get cam() { return cam; }, connect: connect, send: send };
 })();
 </script>
 </body>

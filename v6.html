@@ -235,7 +235,7 @@ body{padding-bottom:44px}
 <body>
 <header>
   <div class="brand"><h1>Lettore di disegni</h1><small>v6 · comandato dal telefono con Inkody</small></div>
-  <nav class="seg" aria-label="Versione"><a href="index.html">v1</a><a href="v2.html">v2 workshop</a><a href="v3.html">v3</a><a href="v4.html">v4</a><a href="v5.html">v5</a><a class="on" href="v6.html" aria-current="page">v6 Inkody</a></nav>
+  <nav class="seg" aria-label="Versione"><a href="index.html">v1</a><a href="v2.html">v2 workshop</a><a href="v3.html">v3</a><a href="v4.html">v4</a><a href="v5.html">v5 foto A4</a><a class="on" href="v6.html" aria-current="page">v6 Inkody</a></nav>
   <button class="inkbtn" id="bInk" title="Collega il telefono con l'app Inkody"><i></i><span id="inkTxt">Collega Inkody</span></button>
   <span class="chip" id="chipMk"><i></i><span>aggancio —</span></span>
   <span class="chip" id="chipFps"><i></i><span>lettura —</span></span>
@@ -246,8 +246,9 @@ body{padding-bottom:44px}
     <div class="ptitle"><h2 id="hTerm">Visione computer</h2><span class="sub" id="srcInfo">nessuna sorgente</span></div>
     <div class="tbar">
       <select id="selMode" class="tsel" aria-label="Cosa deve cercare la camera">
-        <option value="board">Base in cartone con 4 marker</option>
+        <option value="full">Foto = foglio A4 intero (v5)</option>
         <option value="sheet">Foglio A4 + matrice (senza base)</option>
+        <option value="board">Base in cartone con 4 marker</option>
       </select>
       <span id="sheetTools" class="group" style="gap:6px">
         <button class="tbtn" id="bFind" title="Cerca di nuovo il foglio A4 e la matrice">Cerca tutti e due</button>
@@ -269,8 +270,8 @@ body{padding-bottom:44px}
       <div class="hud" id="hud"></div>
       <div id="start">
         <div class="box">
-          <h3>Accendi l'occhio</h3>
-          <p>Inquadra la base in cartone con il foglio A4 e la matrice (anche di sbieco, angoli neri ok). Il computer legge e suona, il telefono fa da camera.</p>
+          <h3>Fai suonare una foto A4</h3>
+          <p>Carica una foto frontale del foglio su sfondo bianco: tutta l'immagine è il foglio A4, niente da riconoscere e niente matrice. Il lato lungo è il tempo, da sinistra a destra; in alto le note acute.</p>
           <button class="go" id="goCam">Accendi la camera</button>
           <div class="alt">
             <button class="tbtn" id="goDemo">Demo senza camera</button>
@@ -291,7 +292,7 @@ body{padding-bottom:44px}
       <button class="tbtn2" id="bArcTw" title="Fogli salvati: riascolta e scarica in MP3">Archivio <b id="arcN">0</b></button>
     </div>
     <div id="twinWrap"><svg id="twin" role="group" aria-label="Base in cartone interattiva"></svg></div>
-    <div class="twinfoot"><span class="meta" id="twinMeta"></span><span class="hint">PLAY / STOP e RESTART: tocca. TEMPO: lancetta a sinistra 0 % = 60 bpm, a destra 100 % = 480 bpm. Il cartone dei comandi si può spostare: la camera lo segue.</span></div>
+    <div class="twinfoot"><span class="meta" id="twinMeta"></span><span class="hint">Comandi dal telefono con Inkody o da questo schermo. La pulsantiera in cartone non viene letta.</span></div>
   </section>
 </main>
 
@@ -310,20 +311,20 @@ body{padding-bottom:44px}
   <div class="pane" id="pane-cmd" role="tabpanel" aria-labelledby="tab-cmd">
     <div class="proto">
       <div class="card">
-        <h3>Tempo <span class="badge c">sul cartone</span></h3>
+        <h3>Tempo</h3>
         <div class="group">
           <button class="btn big play" id="bPlay">START</button>
           <button class="btn big" id="bRestart" style="min-width:120px">⟲ RESTART</button>
         </div>
         <div class="group" style="margin-top:12px">
           <span class="muted">lento</span>
-          <input type="range" id="rSpeed" min="60" max="480" step="1" value="90" aria-label="Tempo (60–480 bpm)">
+          <input type="range" id="rSpeed" min="60" max="240" step="1" value="90" aria-label="Tempo (60–240 bpm)">
           <span class="muted">veloce</span>
           <span class="val" id="vSpeed">90</span><span class="muted">bpm</span>
         </div>
       </div>
       <div class="card">
-        <h3>Muto colori <span class="badge c">sul cartone</span></h3>
+        <h3>Muto colori</h3>
         <div class="group" id="mutesC"></div>
       </div>
       <div class="card">
@@ -362,10 +363,10 @@ body{padding-bottom:44px}
       </div>
       <div class="card">
         <h3>Lettura</h3>
-        <label class="row">Leggi comandi e muti dal cartone <input type="checkbox" id="cCamCtl" checked></label>
+        <label class="row" hidden>Leggi comandi e muti dal cartone <input type="checkbox" id="cCamCtl"></label>
         <label class="row">Sensibilità colori <input type="range" id="rSens" min="-1" max="1" step="0.1" value="0"></label>
         <label class="row">Congela la lettura <input type="checkbox" id="cFreeze"></label>
-        <div class="group" style="padding-top:8px"><button class="btn" id="bCal">Ricalibra pulsanti</button></div>
+        <div class="group" style="padding-top:8px" hidden><button class="btn" id="bCal">Ricalibra pulsanti</button></div>
       </div>
       <div class="card">
         <h3>Camera e sorgente</h3>
@@ -447,7 +448,7 @@ body{padding-bottom:44px}
       <ol>
         <li>Telefono e computer sulla <b>stessa rete Wi-Fi</b>.</li>
         <li>Inquadra il QR con la fotocamera del telefono, oppure apri l'app <b>Inkody</b> e scrivi il codice.</li>
-        <li>Premi <b>Connetti al computer</b>: parte la lettura e l'audio arriva sul telefono.</li>
+        <li>Premi <b>Connetti al computer</b>: la camera del telefono diventa la camera del lettore, parte la lettura e l'audio arriva sul telefono.</li>
       </ol>
       <div class="inkacts"><button class="btn" id="inkCopy">Copia link</button><button class="btn" id="inkNew">Nuovo codice</button><button class="btn" id="inkClose">Chiudi</button></div>
     </div>
@@ -466,7 +467,7 @@ body{padding-bottom:44px}
 <script>
 (function () {
 'use strict';
-function LV2(h) { var l = LAYOUT_V2(h); l.scales = LAYOUT_V4(h).scales; l.speedRange = [60, 480]; /* solo v2: tempo fino a 480 bpm */ return l; }
+function LV2(h) { var l = LAYOUT_V2(h); l.scales = LAYOUT_V4(h).scales; return l; }
 var L = LV2('right'), COLS = 64, ROWS = 120, NI = L.instruments.length, ND = L.drums.length;
 var $ = function (id) { return document.getElementById(id); };
 
@@ -474,11 +475,12 @@ var $ = function (id) { return document.getElementById(id); };
 var S = {
   playing: false, loop: true, rec: false, bpm: 90, transpose: 0, scale: 0,
   muteC: new Array(NI).fill(false), muteD: new Array(ND).fill(false),
-  volume: 0.8, sheet: 'inst', camCtl: true, mode: 'sheet', sens: 0, freeze: false, debug: false, hand: 'right', glide: true, lay: { zones: true, notes: true },
+  volume: 0.8, sheet: 'inst', camCtl: true, mode: 'sheet', full: true, sens: 0, freeze: false, debug: false, hand: 'right', glide: true, lay: { zones: true, notes: true },
   key: 0, map: 'bands', prog: 0, follow: 'off', bassRoot: false, read: 'note', trattoPitch: 'auto', div: 1, swing: 0, patOverride: false
 };
 var TUNE_KEYS = ['key', 'scale', 'map', 'prog', 'follow', 'bassRoot', 'read', 'trattoPitch', 'div', 'swing', 'bpm', 'transpose'];
-try { var saved = JSON.parse(localStorage.getItem('lettore-v6-inkody') || '{}'); ['volume', 'sheet', 'camCtl', 'sens', 'mode', 'hand', 'glide'].concat(TUNE_KEYS).forEach(function (k) { if (k in saved) S[k] = saved[k]; }); if (!saved.sv) S.sheet = 'inst'; if (!(saved.sv >= 3)) S.mode = 'sheet'; if (!(saved.sv >= 4)) S.trattoPitch = 'auto'; if (saved.ctl) S.ctl = saved.ctl; /* 25 Nov: di default fogli su base di cartone con angoli neri, niente marker */ } catch (e) {}
+try { var saved = JSON.parse(localStorage.getItem('lettore-v6-inkody') || '{}'); ['volume', 'sheet', 'camCtl', 'sens', 'mode', 'full', 'hand', 'glide'].concat(TUNE_KEYS).forEach(function (k) { if (k in saved) S[k] = saved[k]; }); if (!saved.sv) S.sheet = 'inst'; if (!(saved.sv >= 3)) S.mode = 'sheet'; if (!(saved.sv >= 4)) S.trattoPitch = 'auto'; if (saved.ctl) S.ctl = saved.ctl; /* 25 Nov: di default fogli su base di cartone con angoli neri, niente marker */ } catch (e) {}
+S.camCtl = false; /* v6: niente lettura della pulsantiera (start/stop/velocità) dalla camera: si comanda da Inkody o dallo schermo */
 L = LV2(S.hand);
 /* ---- dalla v4: riconoscimento robusto, letture Tratto e Sonograf, accordatura e mixer ---- */
 var stripExcl = null; /* fuori dalla carta (tappetino che si vede da un angolo strappato), allargato di 4 px */
@@ -497,7 +499,7 @@ var PROGS = [
   { name: 'Lo-fi hip hop · IVmaj7 – iii7 – vi7 – Imaj7', ch: [[5, 'M7'], [4, 'm7'], [9, 'm7'], [0, 'M7']] },
   { name: 'Blues · I7 – IV7 – I7 – V7', ch: [[0, '7'], [5, '7'], [0, '7'], [7, '7']] }
 ];
-function saveTeacher() { try { var o = { sv: 4, ctl: S.ctl || null, volume: S.volume, sheet: S.sheet, camCtl: S.camCtl, sens: S.sens, mode: S.mode, hand: S.hand, glide: S.glide }; TUNE_KEYS.forEach(function (k) { o[k] = S[k]; }); localStorage.setItem('lettore-v6-inkody', JSON.stringify(o)); } catch (e) {} }
+function saveTeacher() { try { var o = { sv: 4, ctl: S.ctl || null, volume: S.volume, sheet: S.sheet, camCtl: S.camCtl, sens: S.sens, mode: S.mode, full: S.full, hand: S.hand, glide: S.glide }; TUNE_KEYS.forEach(function (k) { o[k] = S[k]; }); localStorage.setItem('lettore-v6-inkody', JSON.stringify(o)); } catch (e) {} }
 
 var committed = [], pending = [];
 for (var c0 = 0; c0 < COLS; c0++) { committed.push([]); pending.push({ sig: '', n: 0, notes: [] }); }
@@ -576,7 +578,7 @@ function explainCameraError(e) {
   return camHelp('La camera non è partita (' + name + ').', ['Premi <b>Riprova</b>.', 'Se non va, apri la pagina in Safari (iPhone) o Chrome (Android).']);
 }
 function askCamera() {
-  initAudio(); wake();
+  initAudio(); wake(); setSrcMode(false);
   startCamera().then(function () { $('camHelp').hidden = true; hideStart(); }).catch(explainCameraError);
 }
 function startCamera(deviceId) {
@@ -627,6 +629,7 @@ function setZoom(v) {
 }
 function useImage(im) { stopStream(); stillImage = im; source = 'image'; H = null; findSheet(); lastDetect = 0; }
 function loadPhoto(file) {
+  setSrcMode(true);
   var url = URL.createObjectURL(file), im = new Image();
   im.onload = function () { useImage(im); toast('Foto caricata'); };
   im.src = url;
@@ -1322,7 +1325,7 @@ function setSheetH(c) {
 }
 function findSheetOnly() { sheetLock = false; sheetCand = null; sheetCandN = 0; H = null; sheetCorners = null; lastDetect = 0; committed.forEach(function (c, i) { committed[i] = []; }); }
 function findStripOnly() { strip = null; MX = null; stripCand = null; stripCandN = 0; lastStripTry = 0; for (var i = 0; i < ND; i++) grid[i].fill(false); }
-function findSheet() { rotManual = false; orientSig = ''; sheetLock = false; sheetCand = null; sheetCandN = 0; H = null; sheetCorners = null; strip = null; stripCand = null; stripCandN = 0; for (var i = 0; i < ND; i++) grid[i].fill(false); }
+function findSheet() { fullSig = ''; rotManual = false; orientSig = ''; sheetLock = false; sheetCand = null; sheetCandN = 0; H = null; sheetCorners = null; strip = null; stripCand = null; stripCandN = 0; for (var i = 0; i < ND; i++) grid[i].fill(false); }
 
 /* ---------------- matrice a simboli (striscia 4 x 16 con intestazione) ---------------- */
 /* La striscia viene raddrizzata in un'immagine SU x SV (lato lungo = tempo).
@@ -1867,11 +1870,23 @@ function readStrip() { mxRead(sampleStrip(strip.H)); } /* foglio e matrice legat
 function stripPt(u, v) { return proj(strip.H, u, v); }
 
 /* ---------------- ciclo di lettura ---------------- */
-var readTimes = [], lastDetect = 0, readMs = 0;
+var readTimes = [], lastDetect = 0, readMs = 0, fullSig = '';
 function readLoop() {
   var t0 = performance.now();
   if (grab()) {
-    if (S.mode == 'sheet') {
+    if (S.mode == 'sheet' && S.full) {
+      /* v5 · FOTO = FOGLIO A4 INTERO: niente da riconoscere. I 4 angoli del foglio sono i 4 angoli dell'immagine.
+         Foto in orizzontale: sinistra = inizio, alto = note acute. Foto in verticale: la giro (l'alto della foto diventa
+         l'inizio a sinistra). "Ruota 180°" capovolge. Nessuna matrice, nessun comando letto dalla camera. */
+      var fw = frame.width, fh = frame.height, sig = fw + 'x' + fh + (rot180 ? 'r' : '');
+      if (!H || sig != fullSig) { fullSig = sig;
+        setSheetH(fw >= fh ? [[0, 0], [fw, 0], [fw, fh], [0, fh]] : [[fw, 0], [fw, fh], [0, fh], [0, 0]]);
+        sheetLock = true; strip = null; MX = null; for (var gi = 0; gi < ND; gi++) grid[gi].fill(false);
+        committed.forEach(function (c, i) { committed[i] = []; });
+        logEvent('foto = foglio A4 intero · ' + fw + '×' + fh + ' px' + (fw >= fh ? '' : ' · verticale: girata') + (rot180 ? ' · capovolta' : '')); }
+      if (!L.read0) { L.read0 = L.read; L.read = { x: L.sheet.x + 2, y: L.sheet.y + 2, w: L.sheet.w - 4, h: L.sheet.h - 4 }; } /* la foto è tutta foglio: leggo fino a 2 mm dal bordo */
+      readSheet();
+    } else if (S.mode == 'sheet') {
       if (!sheetLock && manualPts == null && t0 - lastDetect > 300) {
         lastDetect = t0; var c = detectSheet();
         if (c) {
@@ -1907,7 +1922,7 @@ function readLoop() {
       autoOrient();
       if (H) readSheet();
       if (strip) readStrip();
-      if (H && S.camCtl && !manualPts) readControls(); /* striscia comandi sotto il foglio: la trovo con lo stesso piano dell'A4 */
+      /* v6: pulsantiera non letta */ /* striscia comandi sotto il foglio: la trovo con lo stesso piano dell'A4 */
     } else {
       if (!H || t0 - lastDetect > (source == 'image' ? 2000 : 350)) { detect(); lastDetect = t0; }
       if (H) {
@@ -1922,7 +1937,8 @@ function readLoop() {
 }
 function updateChips() {
   if (S.mode == 'sheet') {
-    var cs = $('chipMk'); cs.className = 'chip ' + (H && strip ? 'ok' : H || strip ? 'warn' : 'bad');
+    var cs = $('chipMk'); cs.className = 'chip ' + (H && (strip || S.full) ? 'ok' : H || strip ? 'warn' : 'bad');
+    if (S.full) { cs.lastChild.textContent = H ? 'foto = A4 intero ✓' : 'carica una foto'; } else
     cs.lastChild.textContent = manualPts ? 'segna gli angoli' : 'A4 ' + (H ? '✓' : '…') + ' · matrice ' + (strip ? '✓' : '…');
   } else {
   var ok = H && performance.now() - mkSeen < 3000;
@@ -2052,7 +2068,7 @@ function playDrum(i, t) { SOUND4.playDrum(i, t); }
 
 /* ---------------- sequencer ---------------- */
 var nextCol = 0, nextTime = 0, timer = null, queue = [], stopAt = null;
-function colDur() { return 60 / S.bpm / 4 / (S.div || 1); }
+function colDur() { return 60 / S.bpm / 16 / (S.div || 1); } /* v6: velocità reale ×4 (prima ogni colonna era 1/16 di battito ×4): stessi numeri 60–240 */
 function sameNote(list, n, m) { for (var k = 0; k < list.length; k++) if (list[k].i == n.i && midiOf(list[k]) == m) return true; return false; }
 var glideClaim = {};
 function scheduleCol(c, t) {
@@ -2136,7 +2152,7 @@ var arcDb = null, arcUrls = [];
 function arcOpen(cb) {
   if (arcDb) { cb(arcDb); return; }
   if (!window.indexedDB) { cb(null); return; }
-  var rq; try { rq = indexedDB.open('lettore-disegni-v2', 1); } catch (e) { cb(null); return; }
+  var rq; try { rq = indexedDB.open('lettore-v6-inkody', 1); } catch (e) { cb(null); return; }
   rq.onupgradeneeded = function () { rq.result.createObjectStore('fogli', { keyPath: 'id', autoIncrement: true }); };
   rq.onsuccess = function () { arcDb = rq.result; cb(arcDb); };
   rq.onerror = function () { cb(null); };
@@ -2352,7 +2368,7 @@ function drawView() {
   if (S.mode == 'sheet' && strip) drawMatrixOverlay(strip.H);
   if (!H && S.mode == 'sheet' && strip) { tag('matrice ✓ · cerco il foglio A4…'); return; }
   if (!H) { banner(S.mode == 'sheet' ? 'cerco il foglio A4 e la matrice su fondo scuro…' : 'cerco i 4 marker agli angoli…'); return; }
-  if (S.mode == 'sheet' && !strip) tag('A4 ✓ · cerco la matrice…');
+  if (S.mode == 'sheet' && !strip && !S.full) tag('A4 ✓ · cerco la matrice…');
   var lw = Math.max(2, view.width / 420);
   function poly(pts, stroke, fill, w, dash) { vctx.beginPath(); pts.forEach(function (p, i) { var q = proj(H, p[0], p[1]); if (i) vctx.lineTo(q[0], q[1]); else vctx.moveTo(q[0], q[1]); }); vctx.closePath(); if (fill) { vctx.fillStyle = fill; vctx.fill(); } if (stroke) { vctx.setLineDash(dash || []); vctx.strokeStyle = stroke; vctx.lineWidth = w || lw; vctx.stroke(); vctx.setLineDash([]); } }
   function rect(r, stroke, fill, w, dash) { poly([[r.x, r.y], [r.x + r.w, r.y], [r.x + r.w, r.y + r.h], [r.x, r.y + r.h]], stroke, fill, w, dash); }
@@ -2506,7 +2522,7 @@ function twKnob(angle) {
     txt(vx, k.y + 1, bpmToPct(S.bpm) + '%', 7, { c: '#141414', w: 800 }) + txt(vx, k.y + 7.4, S.bpm + ' bpm', 3.6, { c: INKBR, w: 600 }) +
     '<circle cx="' + k.x + '" cy="' + k.y + '" r="2.4" fill="url(#twMetal)" stroke="#888" stroke-width=".3"/>';
 }
-/* TEMPO: lancetta tutta a SINISTRA = 0 % = 60 bpm, in ALTO = 50 % = 270 bpm, tutta a DESTRA = 100 % = 480 bpm (mezzo giro) */
+/* TEMPO: lancetta tutta a SINISTRA = 0 % = 60 bpm, in ALTO = 50 % = 150 bpm, tutta a DESTRA = 100 % = 240 bpm (mezzo giro) */
 var KNOB_A = 90;
 function bpmToPct(b) { return Math.max(0, Math.min(100, Math.round((b - L.speedRange[0]) / (L.speedRange[1] - L.speedRange[0]) * 100))); }
 function pctToBpm(p) { return Math.round(L.speedRange[0] + Math.max(0, Math.min(100, p)) / 100 * (L.speedRange[1] - L.speedRange[0])); }
@@ -2613,8 +2629,9 @@ function demoTokensV2() {
 function loadDemo() {
   var mc = L.instruments.map(function () { return false; }), md = L.drums.map(function () { return false; });
   var body = twDefs() + twStatic() + twDynamic({ ink: demoInk(), tokens: demoTokensV2(), muteC: mc, muteD: md, knob: -20 });
-  var svg = BOARD.svg(body, -20, -20, L.board.w + 40, L.board.h + 40, 'width="' + (L.board.w + 40) * 2.2 + '" height="' + (L.board.h + 40) * 2.2 + '"');
-  svg = svg.replace('<svg ', '<svg style="background:' + (S.mode == 'sheet' ? '#4a4741' : '#a9a59c') + '" ');
+  var Sh = L.sheet, svg = S.mode == 'sheet' && S.full ? BOARD.svg('<rect x="' + Sh.x + '" y="' + Sh.y + '" width="' + Sh.w + '" height="' + Sh.h + '" fill="#fff"/>' + demoInk(), Sh.x, Sh.y, Sh.w, Sh.h, 'width="' + Sh.w * 4 + '" height="' + Sh.h * 4 + '"')
+    : BOARD.svg(body, -20, -20, L.board.w + 40, L.board.h + 40, 'width="' + (L.board.w + 40) * 2.2 + '" height="' + (L.board.h + 40) * 2.2 + '"');
+  svg = svg.replace('<svg ', '<svg style="background:' + (S.mode == 'sheet' && S.full ? '#fff' : S.mode == 'sheet' ? '#4a4741' : '#a9a59c') + '" ');
   var im = new Image();
   im.onload = function () { useImage(im); srcLabel = 'demo · base v2 disegnata al computer'; toast('Demo: la base in cartone vista dalla camera'); };
   im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
@@ -2627,7 +2644,7 @@ function updateTele() {
   var n = readTimes.length, fps = n > 1 ? (n - 1) * 1000 / (readTimes[n - 1] - readTimes[0]) : 0;
   var tr = stream && stream.getVideoTracks()[0], set = tr && tr.getSettings ? tr.getSettings() : {};
   $('tSrc').innerHTML = !source ? '<span class="dim">spenta</span>' : source == 'cam' ? '<b>camera</b> ' + esc((tr && tr.label || '').slice(0, 28)) + '<br>' + (set.width || video.videoWidth) + '×' + (set.height || video.videoHeight) + (set.frameRate ? ' · ' + Math.round(set.frameRate) + ' fps' : '') : '<b>immagine ferma</b><br>' + esc(srcLabel || 'foto') + ' · ' + frame.width + '×' + frame.height;
-  $('srcInfo').textContent = !source ? 'nessuna sorgente' : (source == 'cam' ? 'camera dal vivo' : 'immagine ferma') + ' · ' + (S.mode == 'board' ? 'base con marker' : 'foglio + striscia');
+  $('srcInfo').textContent = !source ? 'nessuna sorgente' : (source == 'cam' ? 'camera dal vivo' : 'immagine ferma') + ' · ' + (S.mode == 'board' ? 'base con marker' : S.full ? 'foto = A4 intero' : 'foglio + striscia');
   $('tRead').innerHTML = source ? '<b class="' + (fps > 5 || source == 'image' ? 'ok' : fps > 2 ? 'warn' : 'bad') + '">' + (source == 'image' ? (1000 / 250).toFixed(0) : fps.toFixed(1)) + '/s</b> · ' + readMs.toFixed(0) + ' ms per lettura<br><span class="dim">analisi ' + frame.width + '×' + frame.height + ' px</span>' : '<span class="dim">—</span>';
   var lock = '';
   if (S.mode == 'board') {
@@ -2658,7 +2675,7 @@ function updateTele() {
   $('tMat').innerHTML = h; $('tMatN').textContent = act + ' colpi' + (MX ? ' · ' + MX.ms.toFixed(0) + ' ms' + (MX.hand ? ' · mano/ombra: caselle grigie ferme' : '') : '');
   $('tAudio').innerHTML = AC ? '<b class="' + (AC.state == 'running' ? 'ok' : 'warn') + '">' + AC.state + '</b> · ' + (AC.sampleRate / 1000).toFixed(1) + ' kHz<br>latenza ' + Math.round(((AC.baseLatency || 0) + (AC.outputLatency || 0)) * 1000) + ' ms · vol ' + Math.round(S.volume * 100) + '%' : '<span class="dim">si accende al primo comando</span>';
   var ca = $('chipAudio'); ca.className = 'chip ' + (AC && AC.state == 'running' ? 'ok' : 'warn'); ca.lastChild.textContent = AC && AC.state == 'running' ? 'audio attivo' : 'audio spento';
-  $('hud').innerHTML = source ? '<span>' + (S.mode == 'board' ? 'MARKER ' + mkCount + '/4' : 'A4 ' + (H ? '✓' : '?') + ' · MATRICE ' + (strip ? '✓' : '?') + (H && S.camCtl ? ' · PULSANTIERA ' + (ctlPose ? CTL_KEYS.filter(ctlOk).length + '/3' + (ctlMoveN || performance.now() < ctlMoveUntil ? ' ↔' : ' ✓') : '?') : '')) + '</span><span>' + (source == 'cam' ? fps.toFixed(0) + ' FPS' : 'FERMO') + '</span>' + (S.playing && step ? '<span>PASSO ' + step + '/16</span>' : '') : '';
+  $('hud').innerHTML = source ? '<span>' + (S.mode == 'board' ? 'MARKER ' + mkCount + '/4' : S.full ? 'FOTO = A4 INTERO' : 'A4 ' + (H ? '✓' : '?') + ' · MATRICE ' + (strip ? '✓' : '?') + (H && S.camCtl ? ' · PULSANTIERA ' + (ctlPose ? CTL_KEYS.filter(ctlOk).length + '/3' + (ctlMoveN || performance.now() < ctlMoveUntil ? ' ↔' : ' ✓') : '?') : '')) + '</span><span>' + (source == 'cam' ? fps.toFixed(0) + ' FPS' : 'FERMO') + '</span>' + (S.playing && step ? '<span>PASSO ' + step + '/16</span>' : '') : '';
 }
 
 
@@ -2701,7 +2718,7 @@ function buildDock() {
 }
 function updateDockMini() {
   var ph = playheadPos(), step = ph == null ? null : Math.min(16, Math.floor(ph / 4) + 1);
-  $('dockMini').textContent = (S.playing ? '▶ ' : '■ ') + S.bpm + ' bpm' + (step ? ' · passo ' + step + '/16' : '') + ' · ' + (S.mode == 'board' ? 'marker ' + mkCount + '/4' : 'A4 ' + (H ? '✓' : '…') + ' · matrice ' + (strip ? '✓' : '…')) + (S.muteC.some(Boolean) || S.muteD.some(Boolean) ? ' · muti: ' + L.instruments.filter(function (x, i) { return S.muteC[i]; }).concat(L.drums.filter(function (x, i) { return S.muteD[i]; })).map(function (x) { return x.name.toLowerCase(); }).join(', ') : '');
+  $('dockMini').textContent = (S.playing ? '▶ ' : '■ ') + S.bpm + ' bpm' + (step ? ' · passo ' + step + '/16' : '') + ' · ' + (S.mode == 'board' ? 'marker ' + mkCount + '/4' : S.full ? 'foto A4 ' + (H ? '✓' : '…') : 'A4 ' + (H ? '✓' : '…') + ' · matrice ' + (strip ? '✓' : '…')) + (S.muteC.some(Boolean) || S.muteD.some(Boolean) ? ' · muti: ' + L.instruments.filter(function (x, i) { return S.muteC[i]; }).concat(L.drums.filter(function (x, i) { return S.muteD[i]; })).map(function (x) { return x.name.toLowerCase(); }).join(', ') : '');
 }
 
 /* ---------------- interfaccia ---------------- */
@@ -2732,8 +2749,12 @@ function buildUI() {
   L.scales.forEach(function (sc, i) { var b = document.createElement('button'); b.className = 'btn'; b.innerHTML = '<span class="sw" style="background:' + sc.color + '"></span>' + sc.name; b.onclick = function () { S.scale = i; logEvent('scala ' + sc.name.toLowerCase()); renderUI(); }; $('scales').appendChild(b); });
   L.instruments.forEach(function (ins, i) { var b = document.createElement('button'); b.className = 'tog'; b.innerHTML = '<span class="dot" style="background:' + ins.color + '"></span>' + ins.name + '<span class="st">ON</span>'; b.title = 'Tasto ' + (i + 1); b.onclick = function () { setMute('c', i, !S.muteC[i], 'schermo'); }; $('mutesC').appendChild(b); });
   L.drums.forEach(function (d, i) { var b = document.createElement('button'); b.className = 'tog'; b.innerHTML = shapeSvg(d.shape, 18) + d.name + '<span class="st">ON</span>'; b.title = 'Tasto ' + (i + 6); b.onclick = function () { setMute('d', i, !S.muteD[i], 'schermo'); }; $('mutesD').appendChild(b); });
-  function applyMode() { $('selMode').value = S.mode; $('sheetTools').style.display = S.mode == 'sheet' ? '' : 'none'; H = null; findSheet(); manualPts = null; lastDetect = 0; }
-  $('selMode').onchange = function () { S.mode = this.value; saveTeacher(); applyMode(); buildTwin(); logEvent(S.mode == 'board' ? 'modalità: base in cartone con marker' : 'modalità: solo foglio + striscia'); if (source == 'image' && /demo/.test(srcLabel)) loadDemo(); };
+  setSrcMode = function (full) { if (S.mode == 'sheet' && !!S.full == full) return; S.full = full; S.mode = 'sheet'; saveTeacher(); applyMode(); logEvent(full ? 'modalità: immagine = foglio A4 intero' : 'modalità: camera, trovo foglio A4 e matrice'); };
+  function applyMode() { $('selMode').value = S.mode == 'sheet' && S.full ? 'full' : S.mode; $('sheetTools').style.display = S.mode == 'sheet' ? '' : 'none';
+    ['bFind', 'bFindSheet', 'bFindStrip', 'bCorners'].forEach(function (id) { $(id).style.display = S.full ? 'none' : ''; }); $('bCtl').style.display = 'none';
+    if (!S.full && L.read0) { L.read = L.read0; L.read0 = null; }
+    H = null; findSheet(); manualPts = null; lastDetect = 0; }
+  $('selMode').onchange = function () { S.full = this.value == 'full'; S.mode = S.full ? 'sheet' : this.value; saveTeacher(); applyMode(); buildTwin(); logEvent(S.mode == 'board' ? 'modalità: base in cartone con marker' : S.full ? 'modalità: foto = foglio A4 intero' : 'modalità: solo foglio + striscia'); if (source == 'image' && /demo/.test(srcLabel)) loadDemo(); };
   $('bFind').onclick = function () { manualPts = null; findSheet(); logEvent('cerco di nuovo foglio A4 e matrice'); };
   $('bFindSheet').onclick = function () { manualPts = null; findSheetOnly(); logEvent('cerco di nuovo solo il foglio A4'); };
   $('bFindStrip').onclick = function () { S.patOverride = false; findStripOnly(); logEvent('cerco di nuovo solo la matrice'); };
@@ -2782,7 +2803,7 @@ function buildUI() {
   $('bAuto').onclick = function () { var on = S.trattoPitch != 'auto'; setTuning('trattoPitch', on ? 'auto' : 'scale'); if (on && S.read != 'tratto') setTuning('read', 'tratto'); toast(on ? 'Autotune acceso: i tratti suonano solo note giuste (per più armonia scegli un giro di accordi nel mixer)' : 'Autotune spento: il tratto scivola sulla scala'); };
   $('selSheet').value = S.sheet; $('selSheet').onchange = function () { S.sheet = this.value; saveTeacher(); };
   $('cGlide').checked = S.glide; $('cGlide').onchange = function () { S.glide = this.checked; saveTeacher(); };
-  $('cCamCtl').checked = S.camCtl; $('cCamCtl').onchange = function () { S.camCtl = this.checked; saveTeacher(); };
+  $('cCamCtl').checked = false;
   $('rSens').value = S.sens; $('rSens').oninput = function () { S.sens = +this.value; saveTeacher(); };
   $('cFreeze').onchange = function () { S.freeze = this.checked; logEvent(S.freeze ? 'lettura congelata' : 'lettura ripresa'); };
   $('cTorch').onchange = function () { var tr = stream && stream.getVideoTracks()[0]; if (tr) tr.applyConstraints({ advanced: [{ torch: this.checked }] }).catch(function () { toast('Torcia non disponibile'); }); };
@@ -2832,6 +2853,7 @@ function buildUI() {
   })
 }
 function listCamerasSafe() { try { listCameras(); } catch (e) {} }
+var setSrcMode = function () {};
 function hideStart() { $('start').hidden = true; $('start').style.display = 'none'; }
 function wake() { try { if (navigator.wakeLock) navigator.wakeLock.request('screen').catch(function () {}); } catch (e) {} }
 document.addEventListener('visibilitychange', function () { if (document.visibilityState == 'visible' && source == 'cam') wake(); });
@@ -3186,7 +3208,7 @@ function loadPattern(rows) {
      solo audio con tutto quello che suona (lo stesso flusso della registrazione)
    ===================================================================== */
 var INK = (function () {
-  var ALPH = 'abcdefghjkmnpqrstuvwxyz23456789', peer = null, conns = [], calls = {}, code = null, state = 'off', lastSent = '', prevAt = 0, retry = 0;
+  var camCall = null, ALPH = 'abcdefghjkmnpqrstuvwxyz23456789', peer = null, conns = [], calls = {}, code = null, state = 'off', lastSent = '', prevAt = 0, retry = 0;
   var api = { out: 'phone', phones: function () { return conns.filter(function (c) { return c.open; }).length; } };
   try { api.out = localStorage.getItem('inkody-out') || 'phone'; code = localStorage.getItem('inkody-code'); } catch (e) {}
   function newCode() { var c = ''; for (var i = 0; i < 6; i++) c += ALPH[Math.floor(Math.random() * ALPH.length)]; return c; }
@@ -3219,6 +3241,13 @@ var INK = (function () {
     peer = new Peer('inkody-' + code, peerOpts());
     peer.on('open', function () { retry = 0; setState('ready'); logEvent('Inkody: pronto, codice ' + code.toUpperCase()); });
     peer.on('connection', accept);
+    /* la camera del telefono arriva come chiamata video: diventa la camera del lettore (come Camo) */
+    peer.on('call', function (call) {
+      if (!(call.metadata && call.metadata.kind == 'video')) { call.answer(); return; }
+      call.answer();
+      call.on('stream', function (st) { useRemoteCam(st, call); });
+      call.on('close', function () { if (camCall === call) { camCall = null; logEvent('Inkody: camera del telefono chiusa'); } });
+    });
     peer.on('disconnected', function () { if (!peer.destroyed) setTimeout(function () { try { peer.reconnect(); } catch (e) {} }, 1500); });
     peer.on('error', function (e) {
       if (e.type == 'unavailable-id') { /* codice già in uso (un'altra scheda aperta?): ne prendo uno nuovo */
@@ -3252,6 +3281,14 @@ var INK = (function () {
     var c = peer.call(conn.peer, recDest.stream, { metadata: { kind: 'audio' } }); calls[conn.peer] = c;
     c.on('close', function () { if (calls[conn.peer] === c) delete calls[conn.peer]; });
   }
+  function useRemoteCam(st, call) {
+    if (camCall && camCall !== call) { try { camCall.close(); } catch (e) {} }
+    setSrcMode(false); camCall = call; stopStream(); stream = st; video.srcObject = st; video.muted = true;
+    source = 'cam'; H = null; findSheet(); manualPts = null; lastDetect = 0; srcLabel = 'camera del telefono (Inkody)'; api.camFrom = 'phone';
+    var p = video.play(); if (p && p.catch) p.catch(function () {});
+    hideStart(); $('camHelp').hidden = true; logEvent('Inkody: uso la camera del telefono'); toast('Camera del telefono collegata');
+    if (api.goPending) { api.goPending = false; setTimeout(function () { if (!S.playing) startPlay(); }, 900); }
+  }
   function applyOut() { if (spk && AC) spk.gain.setTargetAtTime(api.out == 'phone' && api.phones() ? 0 : 1, AC.currentTime, .03); }
   function send(conn, m) { if (conn && conn.open) try { conn.send(m); } catch (e) {} }
   function all(m) { conns.forEach(function (c) { send(c, m); }); }
@@ -3259,7 +3296,7 @@ var INK = (function () {
     var ph = typeof playheadPos == 'function' ? playheadPos() : null;
     return { t: 'state', playing: S.playing, rec: S.rec, recT: S.rec && toggleRec.t0 ? Math.round((performance.now() - toggleRec.t0) / 1000) : 0, bpm: S.bpm, loop: S.loop, volume: S.volume,
       read: S.read, scale: S.scale, key: S.key, transpose: S.transpose, muteC: S.muteC.slice(), out: api.out, src: source || '', sheet: !!H, matrix: !!strip,
-      mode: S.mode, step: ph == null ? 0 : Math.floor(ph / COLS * 16) + 1 };
+      mode: S.mode, full: !!S.full, camFrom: source == 'cam' ? api.camFrom || 'pc' : '', step: ph == null ? 0 : Math.floor(ph / COLS * 16) + 1 };
   }
   function pushState(force) {
     if (!api.phones()) return;
@@ -3279,22 +3316,25 @@ var INK = (function () {
   function onMsg(conn, m) {
     if (!m || typeof m != 'object') return;
     initAudioSafe();
-    if (m.t == 'go') { /* "Connetti al computer": parte subito. Senza sorgente accendo la camera del computer */
-      if (!source) { askCamera(); setTimeout(function () { if (!S.playing) startPlay(); }, 1200); } else if (!S.playing) startPlay();
+    if (m.t == 'go') { /* "Connetti al computer": parte subito. Con la camera del telefono aspetto il suo video; senza sorgente accendo la camera del computer */
+      if (m.phoneCam) { if (source == 'cam' && api.camFrom == 'phone') { if (!S.playing) startPlay(); } else api.goPending = true; }
+      else if (!source) { askCamera(); api.camFrom = 'pc'; setTimeout(function () { if (!S.playing) startPlay(); }, 1200); } else if (!S.playing) startPlay();
       logEvent('Inkody: parti'); }
     else if (m.t == 'cmd') {
       if (m.c == 'toggle') togglePlay(); else if (m.c == 'play') { if (!S.playing) startPlay(); } else if (m.c == 'stop') { if (S.playing) stopPlay(); }
       else if (m.c == 'restart') restart(); else if (m.c == 'rec') toggleRec(); else if (m.c == 'loop') { S.loop = !!m.v; renderUI(); }
-      else if (m.c == 'cam') askCamera(); else if (m.c == 'demo') { loadDemo(); hideStart(); } else if (m.c == 'find') { findSheet(); logEvent('Inkody: cerco di nuovo foglio e matrice'); }
+      else if (m.c == 'cam') { if (camCall) { try { camCall.close(); } catch (e) {} camCall = null; } askCamera(); api.camFrom = 'pc'; } else if (m.c == 'demo') { loadDemo(); hideStart(); } else if (m.c == 'find') { findSheet(); logEvent('Inkody: cerco di nuovo foglio e matrice'); }
       else if (m.c == 'rot') { $('bRot').click(); }
     }
     else if (m.t == 'set') {
       if (m.k == 'volume') { S.volume = Math.max(0, Math.min(1, +m.v)); SOUND4.setVolume(S.volume); $('rVol').value = S.volume; saveTeacher(); renderUI(); }
       else if (m.k == 'bpm' || m.k == 'read' || m.k == 'scale' || m.k == 'key' || m.k == 'transpose') setTuning(m.k, m.k == 'read' ? String(m.v) : +m.v);
+      else if (m.k == 'full') setSrcMode(!!m.v);
       else if (m.k == 'out') { api.out = m.v; try { localStorage.setItem('inkody-out', api.out); } catch (e) {} applyOut(); setState('ready'); }
     }
     else if (m.t == 'mute') setMute('c', +m.i, !!m.v, 'Inkody');
     else if (m.t == 'img') {
+      if (camCall) { try { camCall.close(); } catch (e) {} camCall = null; } api.camFrom = '';
       var blob = new Blob([m.data], { type: m.mime || 'image/jpeg' }); loadPhoto(blob); srcLabel = m.name || 'dal telefono'; hideStart();
       logEvent('Inkody: disegno ricevuto dal telefono (' + Math.round(blob.size / 1024) + ' kB)'); }
     else if (m.t == 'arc') sendArc(conn);
