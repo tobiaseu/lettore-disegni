@@ -854,7 +854,7 @@ function readSheet() {
   if (samples.length < 50) return;
   wbSheet = whiteOf(samples);
   wbTiles = buildWhiteMap(R, wbSheet);
-  if (S.read != 'note') { bassTh = satTh = null; readFine(wbSheet); return; }
+  if (S.read != 'note') { readFine(wbSheet); return; }
   if (S.debug) debugPts = [];
   /* 1º passaggio: per ogni casella e per 3 posizioni in orizzontale prendo il punto PIÙ inchiostrato tra 3 in verticale
      (un tratto sottile che cade tra due righe di lettura non si perde più) */
@@ -1490,7 +1490,7 @@ function findSheet() { fullSig = ''; rotManual = false; orientSig = ''; sheetLoc
 /* La striscia viene raddrizzata in un'immagine SU x SV (lato lungo = tempo).
    Sulla griglia stampata trovo le 17 righe del tempo e le 5 righe dei canali.
    L'intestazione (la casella in più con i 4 simboli) dice da che parte comincia il tempo. */
-var lastCellDbg = [], SU = 720, SV = 200, stripMoveN = 0, lastStripTrack = 0, strip = null, stripCand = null, stripCandN = 0, lastStripTry = 0, stripFlip = false, stripCells = null;
+var lastCellDbg = [], SU = 720, SV = 200, stripMoveN = 0, lastStripTrack = 0, stripBase = null, lastStripRead = 0, strip = null, stripCand = null, stripCandN = 0, lastStripTry = 0, stripFlip = false, stripCells = null;
 var SHAPE_DRUM = { rect: 'snare', diamond: 'hat', tri: 'clap', circle: 'kick' };
 var SHAPE_LETTER = { rect: 'R', diamond: 'H', tri: 'C', circle: 'K' };
 function drumIndex(key) { for (var i = 0; i < ND; i++) if (L.drums[i].key == key) return i; return -1; }
@@ -1613,6 +1613,7 @@ function colShapes(G, g, u0, u1) {
 }
 function nShapes(a) { return a.filter(Boolean).length; }
 function setupStrip(c) {
+  stripBase = null; /* v7: il riferimento del controllo leggero si rifà alla prossima occhiata */
   var src = [[0, 0], [SU, 0], [SU, SV], [0, SV]];
   var Hs = homography(src, c), G = sampleStrip(Hs);
   /* prima provo la matrice stampata: se il modello combacia (in un verso o nell'altro) uso quella */
@@ -2030,8 +2031,13 @@ function stripPt(u, v) { return proj(strip.H, u, v); }
 
 /* ---------------- ciclo di lettura ---------------- */
 var readTimes = [], lastDetect = 0, readMs = 0, fullSig = '';
+var stripPending = false;
 function readLoop() {
   var t0 = performance.now();
+  if (stripPending) { /* v7: la matrice si legge in un giro a parte sulla stessa immagine: due lavori corti invece di uno lungo, la musica passa in mezzo */
+    stripPending = false; if (strip && img) { lastStripRead = t0; readStrip(); }
+    setTimeout(readLoop, Math.max(50, Math.min(200, readMs * 1.4))); return;
+  }
   if (grab()) {
     if (S.mode == 'sheet' && S.full) {
       /* v5 · FOTO = FOGLIO A4 INTERO: niente da riconoscere. I 4 angoli del foglio sono i 4 angoli dell'immagine.
@@ -2067,20 +2073,27 @@ function readLoop() {
         } else stripCandN = 0;
       }
       /* striscia già agganciata: ogni 1,5 s controllo che non sia stata spostata (2 controlli di fila) */
-      else if (strip && manualPts == null && !S.freeze && t0 - lastStripTrack > 2500) {
-        lastStripTrack = t0; detectSheet(440); /* controllo leggero: non deve far perdere colpi alla musica */
+      else if (strip && manualPts == null && !S.freeze && t0 - lastStripTrack > 3500) {
+        /* v7: controllo leggero in un giro tutto suo (quel giro non legge foglio e matrice), così non si sommano i tempi.
+           Confronto la ricerca veloce con la PRIMA ricerca veloce dopo l'aggancio (stessa precisione): prima confrontavo
+           con gli angoli rifiniti e la matrice risultava "spostata" anche da ferma, con un riaggancio pesante ogni 5 s. */
+        lastStripTrack = t0; detectSheet(440);
         if (stripFound) {
-          var tol = frame.width / 60, moved = [0, 2].every(function (rot) { return stripFound.some(function (p, k) { var o = strip.c[(k + rot) % 4]; return Math.hypot(p[0] - o[0], p[1] - o[1]) > tol; }); });
-          /* una striscia tagliata a metà da un'ombra o da una mano ha un'area diversa: non è uno spostamento */
-          var area = function (q) { var a = 0; for (var i = 0; i < 4; i++) { var p1 = q[i], p2 = q[(i + 1) % 4]; a += p1[0] * p2[1] - p2[0] * p1[1]; } return Math.abs(a / 2); };
-          var ar = area(stripFound) / Math.max(1, area(strip.c));
-          stripMoveN = moved && ar > .85 && ar < 1.18 ? stripMoveN + 1 : 0;
-          if (stripMoveN >= 2) { stripMoveN = 0; setupStrip(refineQuad(stripFound)); logEvent('matrice spostata: riagganciata'); }
+          if (!stripBase) { stripBase = stripFound.map(function (p) { return p.slice(); }); stripMoveN = 0; }
+          else {
+            var tol = frame.width / 45, moved = [0, 2].every(function (rot) { return stripFound.some(function (p, k) { var o = stripBase[(k + rot) % 4]; return Math.hypot(p[0] - o[0], p[1] - o[1]) > tol; }); });
+            var area = function (q) { var a = 0; for (var i = 0; i < 4; i++) { var p1 = q[i], p2 = q[(i + 1) % 4]; a += p1[0] * p2[1] - p2[0] * p1[1]; } return Math.abs(a / 2); };
+            var ar = area(stripFound) / Math.max(1, area(stripBase));
+            stripMoveN = moved && ar > .85 && ar < 1.18 ? stripMoveN + 1 : 0;
+            if (stripMoveN >= 2) { stripMoveN = 0; setupStrip(refineQuad(stripFound)); logEvent('matrice spostata: riagganciata'); }
+          }
         }
+        setTimeout(readLoop, 40); return;
       }
       autoOrient();
       if (H) readSheet();
-      if (strip) readStrip();
+      if (strip && source == 'image') readStrip();
+      else if (strip && t0 - lastStripRead > 200) stripPending = true; /* matrice ~5 volte al secondo, nel giro subito dopo */
       /* v6: pulsantiera non letta */ /* striscia comandi sotto il foglio: la trovo con lo stesso piano dell'A4 */
     } else {
       if (!H || t0 - lastDetect > (source == 'image' ? 2000 : 350)) { detect(); lastDetect = t0; }
@@ -2092,7 +2105,8 @@ function readLoop() {
     readMs = readMs * .8 + (performance.now() - t0) * .2; readTimes.push(performance.now()); if (readTimes.length > 10) readTimes.shift();
   }
   updateChips();
-  setTimeout(readLoop, source == 'image' ? 250 : 90);
+  /* v7: pausa adattiva tra le letture: se la lettura costa tanto (computer lento) lascio più respiro a musica e video */
+  setTimeout(readLoop, stripPending ? 8 : source == 'image' ? 250 : Math.max(50, Math.min(200, readMs * 1.4)));
 }
 function updateChips() {
   if (S.mode == 'sheet') {
@@ -2809,7 +2823,7 @@ function updateTwin() {
   var committed = PLAY.notes(), grid = PLAY.grid(); /* v7: suono/mostro lo slot della sequenza se è attiva */
   if (!twDyn) return;
   var sig = JSON.stringify([S.read == 'note' ? committed.map(function (c) { return c.map(function (n) { return n.i + ':' + Math.round(n.y * 200); }).join(','); }).join('|') : S.read + fineVer + ':' + S.key + S.scale, grid, S.muteC, S.muteD, S.bpm, S.glide]);
-  if (sig != twSig) { twSig = sig; twDyn.innerHTML = twDynamic({ ink: twInk(), tokens: twTokens(), muteC: S.muteC, muteD: S.muteD, knob: bpmToAngle(S.bpm) }); }
+  if (sig != twSig && performance.now() - (updateTwin.tb || 0) > 110) { updateTwin.tb = performance.now(); twSig = sig; twDyn.innerHTML = twDynamic({ ink: twInk(), tokens: twTokens(), muteC: S.muteC, muteD: S.muteD, knob: bpmToAngle(S.bpm) }); }
   var fl = fingerLayer(); if (fl != updateTwin.fl) { updateTwin.fl = fl; $('twFinger').innerHTML = fl; }
   var ph = playheadPos();
   if (ph == null) twHead.style.display = 'none';
@@ -3098,7 +3112,8 @@ function wake() { try { if (navigator.wakeLock) navigator.wakeLock.request('scre
 document.addEventListener('visibilitychange', function () { if (document.visibilityState == 'visible' && source == 'cam') wake(); });
 
 var lastTele = 0;
-function frameLoop(t) { drawView(); updateTwin(); if (!lastTele || t - lastTele > 250) { lastTele = t || 1; updateTele(); updateDockMini(); if (S.rec) $('recTwTxt').textContent = 'STOP · SALVA ' + fmtDur((performance.now() - toggleRec.t0) / 1000); } requestAnimationFrame(frameLoop); }
+var lastDraw = 0;
+function frameLoop(t) { if (!t || t - lastDraw > 30 || manualPts) { lastDraw = t || 0; drawView(); } updateTwin(); /* v7: anteprima camera a ~30 fotogrammi/s anche su schermi a 120 Hz: metà lavoro, stessa fluidità */ if (!lastTele || t - lastTele > 250) { lastTele = t || 1; updateTele(); updateDockMini(); if (S.rec) $('recTwTxt').textContent = 'STOP · SALVA ' + fmtDur((performance.now() - toggleRec.t0) / 1000); } requestAnimationFrame(frameLoop); }
 buildUI(); readLoop(); requestAnimationFrame(frameLoop);
 logEvent('pronto · base ' + L.board.w + '×' + L.board.h + ' mm · ' + (S.hand == 'right' ? 'destrimano' : 'mancino'));
 function classifyQ(q) {
@@ -3289,13 +3304,39 @@ function tplContrast(ink, cu, cv, j, edge) {
   return { inn: ni ? si / ni : 0, out: no ? so / no : 0 };
 }
 function readFine(wb) {
+  /* v7: stessa lettura fine della modalità Note: bianco della carta vicino (wbTiles), per ogni punto il più inchiostrato tra 3
+     in verticale (un tratto sottile non cade più tra due righe), soglie del nero e del colore adattate alla foto */
   var R = L.read, cw = R.w / FC, rh = R.h / ROWS, c, r, n = FC * ROWS, cls = new Int8Array(n), dk = new Uint8Array(n), ok = true;
+  if (!wbTiles) wbTiles = buildWhiteMap(R, wb);
+  var D = img.data, IW = img.width, IHh = img.height, h0 = H[0], h1 = H[1], h2 = H[2], h3 = H[3], h4 = H[4], h5 = H[5], h6 = H[6], h7 = H[7], h8 = H[8];
+  var Qh = new Float32Array(n), Qs = new Float32Array(n), Qv = new Float32Array(n), Qok = new Uint8Array(n), hS = new Uint32Array(200), hV = new Uint32Array(200), nOk = 0, nV = 0;
   for (c = 0; c < FC; c++) {
-    var inked = 0, x = R.x + (c + .5) * cw;
+    var x = R.x + (c + .5) * cw;
     for (r = 0; r < ROWS; r++) {
-      var rgb = rgbAt(x, R.y + (r + .5) * rh), i = c * ROWS + r; if (!rgb) { ok = false; cls[i] = -1; continue; }
-      var q = hsv(rgb, wb), ci = classifyQ(q); cls[i] = ci; if (ci >= 0) inked++;
-      dk[i] = Math.round(255 * Math.max(0, Math.min(1, (1 - Math.min(1, q[2])) * 1.6 + q[1] * .8 - .12)));
+      var yc = R.y + (r + .5) * rh, i = c * ROWS + r, w0 = wbAt(R, x, yc), iwr = 1 / w0[0], iwg = 1 / w0[1], iwb = 1 / w0[2], bestI = -1, br = 0, bg = 0, bb = 0;
+      for (var sp = 0; sp < 6; sp++) { /* 6 punti per cella (2 in orizzontale × 3 in verticale): anche il pennarello fine cade sempre su un punto */
+        var xx = x + ((sp & 1) ? .25 : -.25) * cw, yy = yc + ((sp >> 1) - 1) * rh / 3, ww = h6 * xx + h7 * yy + h8, u = ((h0 * xx + h1 * yy + h2) / ww) | 0, v = ((h3 * xx + h4 * yy + h5) / ww) | 0;
+        if (u < 0 || v < 0 || u >= IW - 1 || v >= IHh - 1) continue;
+        var i0 = (v * IW + u) * 4, j0 = i0 + IW * 4;
+        var rr = Math.min(1.15, (D[i0] + D[i0 + 4] + D[j0] + D[j0 + 4]) * .25 * iwr), gg = Math.min(1.15, (D[i0 + 1] + D[i0 + 5] + D[j0 + 1] + D[j0 + 5]) * .25 * iwg), bl = Math.min(1.15, (D[i0 + 2] + D[i0 + 6] + D[j0 + 2] + D[j0 + 6]) * .25 * iwb);
+        var mx = rr > gg ? (rr > bl ? rr : bl) : (gg > bl ? gg : bl), mn = rr < gg ? (rr < bl ? rr : bl) : (gg < bl ? gg : bl), ink = (1 - (mx < 1 ? mx : 1)) + (mx > 0 ? (mx - mn) / mx : 0) * .8;
+        if (ink > bestI) { bestI = ink; br = rr; bg = gg; bb = bl; }
+      }
+      if (bestI < 0) { ok = false; continue; }
+      var q = hsvN(br, bg, bb); Qok[i] = 1; Qh[i] = q[0]; Qs[i] = q[1]; Qv[i] = q[2]; nOk++;
+      hS[Math.min(199, (q[1] * 200) | 0)]++; if (q[1] < .2) { nV++; hV[Math.min(199, (Math.min(1, q[2]) * 199) | 0)]++; }
+    }
+  }
+  function qh(hist, nn, f) { var lim = nn * f, acc = 0; for (var b = 0; b < 200; b++) { acc += hist[b]; if (acc > lim) return (b + .5) / 200; } return 1; }
+  var dark = nV ? qh(hV, nV, .004) * 200 / 199 : 1, base = .40 + S.sens * .1, satNoise = nOk ? qh(hS, nOk, .9) : .1;
+  satTh = Math.max(.13, Math.min(.24 - S.sens * .08, satNoise * 1.5 + .05));
+  bassTh = dark < .62 ? Math.max(base, Math.min(.62, (dark + .92) / 2 - .04)) : base;
+  for (c = 0; c < FC; c++) {
+    var inked = 0;
+    for (r = 0; r < ROWS; r++) {
+      var k2 = c * ROWS + r; if (!Qok[k2]) { cls[k2] = -1; continue; }
+      var ci = classifyQ([Qh[k2], Qs[k2], Qv[k2]]); cls[k2] = ci; if (ci >= 0) inked++;
+      dk[k2] = ci < 0 ? 0 : Math.round(255 * Math.max(0, Math.min(1, (1 - Math.min(1, Qv[k2])) * 1.6 + Qs[k2] * .8 - .12)));
     }
     if (inked > ROWS * .45) for (r = 0; r < ROWS; r++) { var j = c * ROWS + r; cls[j] = fineCls[j]; dk[j] = fineDark[j]; } /* una mano sopra: tengo com'era */
   }
@@ -3310,16 +3351,37 @@ function readFine(wb) {
   if (h != fineHash) { fineHash = h; tracks = buildTracks(); fineVer++; }
 }
 function trAmp(len) { var mm = len * L.read.h / ROWS; return Math.min(1, .15 + .85 * Math.pow(Math.min(1, mm / 14), .75)); }
+function cleanFine(src) {
+  /* v7: pulizia del disegno letto. Per ogni colore: chiudo i buchi di una cella dentro un tratto (pennarello a righe),
+     poi tengo solo le macchie di almeno 3 celle (~2 mm²): sparisce il rumore della carta, restano anche i puntini disegnati. */
+  var n = FC * ROWS, cl = new Int8Array(n), c, r, k;
+  for (k = 0; k < n; k++) cl[k] = src[k];
+  for (c = 0; c < FC; c++) for (r = 1; r < ROWS - 1; r++) { k = c * ROWS + r; if (cl[k] < 0 && src[k - 1] >= 0 && src[k - 1] == src[k + 1]) cl[k] = src[k - 1]; }
+  for (c = 1; c < FC - 1; c++) for (r = 0; r < ROWS; r++) { k = c * ROWS + r; if (cl[k] < 0 && src[k - ROWS] >= 0 && src[k - ROWS] == src[k + ROWS]) cl[k] = src[k - ROWS]; }
+  var seen = new Uint8Array(n), stack = new Int32Array(n), comp = new Int32Array(n);
+  for (k = 0; k < n; k++) {
+    if (seen[k] || cl[k] < 0) continue;
+    var ins = cl[k], sp = 0, m = 0; stack[sp++] = k; seen[k] = 1;
+    while (sp) { var q = stack[--sp]; comp[m++] = q; var qc = (q / ROWS) | 0, qr = q - qc * ROWS;
+      for (var dc = -1; dc <= 1; dc++) for (var dr = -1; dr <= 1; dr++) { var cc = qc + dc, rr = qr + dr; if (cc < 0 || rr < 0 || cc >= FC || rr >= ROWS) continue; var j = cc * ROWS + rr; if (!seen[j] && cl[j] == ins) { seen[j] = 1; stack[sp++] = j; } } }
+    if (m < 3) for (var z = 0; z < m; z++) cl[comp[z]] = -1;
+  }
+  return cl;
+}
 function buildTracks() {
-  var out = [], MAXJ = 5;
+  var out = [], MAXJ = 5, fc = cleanFine(fineCls), SHAPE = Math.max(6, Math.round(15 / (L.read.h / ROWS))); /* >15 mm in verticale = forma piena o tratto verticale */
   for (var ins = 0; ins < NI; ins++) {
     var active = [];
     for (var c = 0; c < FC; c++) {
       var pts = [], start = -1, gap = 0, r;
       for (r = 0; r <= ROWS; r++) {
-        var hit = r < ROWS && fineCls[c * ROWS + r] == ins;
+        var hit = r < ROWS && fc[c * ROWS + r] == ins;
         if (hit) { if (start < 0) start = r; gap = 0; }
-        else if (start >= 0) { gap++; if (gap > 1 || r == ROWS) { var end = r - gap; pts.push({ y: 1 - ((start + end) / 2 + .5) / ROWS, a: trAmp(end - start + 1) }); start = -1; gap = 0; } }
+        else if (start >= 0) { gap++; if (gap > 1 || r == ROWS) { var end = r - gap, len = end - start + 1;
+          if (len < SHAPE) pts.push({ y: 1 - ((start + end) / 2 + .5) / ROWS, a: trAmp(len) });
+          else { /* forma piena (o riga verticale): suona tutta la sua altezza, bordo alto, bordo basso e il mezzo se è alta */
+            pts.push({ y: 1 - (start + 1.5) / ROWS, a: .7, f: 1 }); if (len >= SHAPE * 2.2) pts.push({ y: 1 - ((start + end) / 2 + .5) / ROWS, a: .55, f: 1 }); pts.push({ y: 1 - (end - .5) / ROWS, a: .7, f: 1 }); }
+          start = -1; gap = 0; } }
       }
       var pairs = [], usedT = {}, usedP = {}, born = [];
       active.forEach(function (tr, ti) { pts.forEach(function (p, pi) { var d = Math.abs(tr.y - p.y) * ROWS; if (d <= MAXJ + tr.miss * 2) pairs.push([d, ti, pi]); }); });
@@ -3406,12 +3468,25 @@ function scheduleTracks(c, t) {
   });
 }
 function scheduleSono(c, t) { ensureSono(); if (!sonoB) return; var cd = colDur(); for (var q = 0; q < 4; q++) sonoB.set(t + q * cd / 4, sonoLevels(c * 4 + q, sonoB.n)); }
+function twRaster() {
+  /* v7: il disegno come è sul foglio (celle lette da 1,1 × 1,6 mm), per colore; colonne uguali vicine unite in un solo rettangolo */
+  var fc = cleanFine(PLAY.fineCls()), R = L.read, fw = R.w / FC, rh = R.h / ROWS, s = '', open = {}, c, r;
+  function flush(key) { var o = open[key]; s += '<rect x="' + r2(R.x + o.c0 * fw) + '" y="' + r2(R.y + o.r0 * rh) + '" width="' + r2((o.c1 - o.c0 + 1) * fw + .08) + '" height="' + r2((o.r1 - o.r0 + 1) * rh + .08) + '" fill="' + L.instruments[o.i].color + '" opacity="' + (S.muteC[o.i] ? .2 : .88) + '"/>'; delete open[key]; }
+  for (c = 0; c <= FC; c++) {
+    var now = {};
+    if (c < FC) for (r = 0; r < ROWS; r++) { var i = fc[c * ROWS + r]; if (i < 0) continue; var r0 = r; while (r + 1 < ROWS && fc[c * ROWS + r + 1] == i) r++; now[i + ':' + r0 + ':' + r] = 1;
+      var key = i + ':' + r0 + ':' + r; if (open[key]) open[key].c1 = c; else open[key] = { i: i, r0: r0, r1: r, c0: c, c1: c }; }
+    for (var k in open) if (!now[k]) flush(k);
+  }
+  return s;
+}
 function twTracks() {
   var tracks = PLAY.tracks(); /* v7: suono/mostro lo slot della sequenza se è attiva */
-  var R = L.read, fw = R.w / FC, s = '';
-  function X(c) { return r2(R.x + (c + .5) * fw); } function Y(y) { return r2(R.y + (1 - y) * R.h); } function W(a) { return Math.round((.7 + a * 4.6) * 2) / 2; }
+  var R = L.read, fw = R.w / FC, s = twRaster();
+  function X(c) { return r2(R.x + (c + .5) * fw); } function Y(y) { return r2(R.y + (1 - y) * R.h); } function W(a) { return .5; }
+  /* sopra il disegno, una linea sottile chiara: la "spina" che suona (dove passa la nota) */
   tracks.forEach(function (tr) {
-    var col = L.instruments[tr.i].color, op = S.muteC[tr.i] ? .22 : .92, P = tr.pts;
+    var col = '#fff', op = S.muteC[tr.i] ? .2 : .75, P = tr.pts;
     if (P.length == 1) { s += '<circle cx="' + X(P[0][0]) + '" cy="' + Y(P[0][1]) + '" r="' + r2(W(P[0][2]) / 2 + .4) + '" fill="' + col + '" opacity="' + op + '"/>'; return; }
     var k = 1;
     while (k < P.length) { var w = W((P[k - 1][2] + P[k][2]) / 2), d = 'M' + X(P[k - 1][0]) + ' ' + Y(P[k - 1][1]);
@@ -4333,7 +4408,7 @@ var WS = (function () {
   return api;
 })();
 
-window.LETTORE = { S: S, committed: committed, grid: grid, get H() { return H; }, get markers() { return mkCount; }, get L() { return L; }, get rails() { return railRead; }, get strip() { return strip; }, get MX() { return MX; }, setFrame: function (im) { stillImage = im; }, get still() { return stillImage; }, proj: function (x, y) { return H && proj(H, x, y); }, get pads() { return padState; }, get ctlRef() { return ctlRef; }, get ctl() { return { pose: ctlPose, seen: ctlSeen, stable: ctlStable, size: ctlSize, blobs: ctlBlobs, moveN: ctlMoveN, pos: CTL_KEYS.map(function (k) { var p = padPos(k); return [k, +p.x.toFixed(1), +p.y.toFixed(1), +(p.size || 2 * p.r).toFixed(1)]; }) }; }, _dbg: function (f) { return f({ get stripCands() { return stripCands; }, planeSize: planeSize, toPlane: toPlane, get sheetCorners() { return sheetCorners; }, refineQuad1: refineQuad1, get refineDbg() { return refineDbg; }, lastShapes: lastShapes, detectSheet: detectSheet, tplScore: tplScore, tplRegister: tplRegister, mxNormalize: mxNormalize, lastTplTry: lastTplTry, sampleStrip: sampleStrip, strip: strip, MX: MX, ink: mxInk, mask: mxMask, SU: SU, SV: SV, midiOf: midiOf, contMidi: contMidi }); }, loadDemo: loadDemo, setHand: setHand, allGlides: allGlides, hideStart: hideStart, get pads() { return padState; }, knobs: lastKnobAngles, INK: INK, MIDI: MIDI, SEQ: SEQ, WS: WS, get sheetHand() { return sheetHand; }, audio: { get AC() { return AC; }, fix: audioFix, get lookahead() { return LOOKAHEAD; }, levels: function () { return probeA ? { bus: rms(probeA), out: rms(probeB) } : null; }, get nextCol() { return nextCol; }, rebuild: rebuildAudio } };
+window.LETTORE = { S: S, committed: committed, get fine() { return { cls: fineCls, clean: cleanFine(fineCls), tracks: tracks, FC: FC, ROWS: ROWS }; }, grid: grid, get H() { return H; }, get markers() { return mkCount; }, get L() { return L; }, get rails() { return railRead; }, get strip() { return strip; }, get MX() { return MX; }, setFrame: function (im) { stillImage = im; }, get still() { return stillImage; }, proj: function (x, y) { return H && proj(H, x, y); }, get pads() { return padState; }, get ctlRef() { return ctlRef; }, get ctl() { return { pose: ctlPose, seen: ctlSeen, stable: ctlStable, size: ctlSize, blobs: ctlBlobs, moveN: ctlMoveN, pos: CTL_KEYS.map(function (k) { var p = padPos(k); return [k, +p.x.toFixed(1), +p.y.toFixed(1), +(p.size || 2 * p.r).toFixed(1)]; }) }; }, _dbg: function (f) { return f({ get stripCands() { return stripCands; }, planeSize: planeSize, toPlane: toPlane, get sheetCorners() { return sheetCorners; }, refineQuad1: refineQuad1, get refineDbg() { return refineDbg; }, lastShapes: lastShapes, detectSheet: detectSheet, tplScore: tplScore, tplRegister: tplRegister, mxNormalize: mxNormalize, lastTplTry: lastTplTry, sampleStrip: sampleStrip, strip: strip, MX: MX, ink: mxInk, mask: mxMask, SU: SU, SV: SV, midiOf: midiOf, contMidi: contMidi }); }, loadDemo: loadDemo, setHand: setHand, allGlides: allGlides, hideStart: hideStart, get pads() { return padState; }, knobs: lastKnobAngles, INK: INK, MIDI: MIDI, SEQ: SEQ, WS: WS, get sheetHand() { return sheetHand; }, audio: { get AC() { return AC; }, fix: audioFix, get lookahead() { return LOOKAHEAD; }, levels: function () { return probeA ? { bus: rms(probeA), out: rms(probeB) } : null; }, get nextCol() { return nextCol; }, rebuild: rebuildAudio } };
 })();
 </script>
 </body>

@@ -162,7 +162,7 @@ function extMuted(key) { var i = INST.indexOf(key); if (i >= 0) return !!ext.c[i
 function audible(key) { var m = ST.mix[key]; return !(m.mute || extMuted(key) || (soloOn() && !m.solo)); }
 function applyStrip(key) {
   var s = strips[key], m = ST.mix[key]; if (!s) return;
-  s.drive.curve = driveCurve(m.drive);
+  var dc = driveCurve(m.drive); s.drive.curve = dc; s.drive.oversample = dc ? '2x' : 'none'; /* senza saturazione niente sovracampionamento: meno lavoro per la scheda audio */
   tc(s.hp.frequency, m.hp); tc(s.lo.gain, m.low); tc(s.mid.gain, m.mid); tc(s.mid.frequency, m.midF); tc(s.mid.Q, m.midQ); tc(s.hi.gain, m.high);
   s.comp.threshold.value = -m.comp * 32; s.comp.ratio.value = 1 + m.comp * 7; tc(s.make.gain, 1 + m.comp * .9);
   tc(s.fader.gain, m.vol * m.vol * 1.3 * (1 - m.drive * .35)); tc(s.mute.gain, audible(key) ? 1 : 0);
@@ -199,12 +199,18 @@ function ks(m, bright) {
 }
 function oscAt(type, f, t, end) { var o = AC.createOscillator(); o.type = type; o.frequency.setValueAtTime(f, t); o.start(t); o.stop(end); return o; }
 /* inst: 0..4, m: midi, t: inizio, dur: durata tenuta. opt.path = [[tempo, midi]...] (glissando), opt.amp = [[tempo, 0..1]...] (volume che segue il tratto), opt.vel */
+var voiceEnds = [], MAXV = 32;
+function voiceSlot(t, end) { /* tetto alle voci che suonano insieme: oltre MAXV la nota si salta invece di far gracchiare l'audio */
+  var k = 0; for (var i = 0; i < voiceEnds.length; i++) if (voiceEnds[i] > t) voiceEnds[k++] = voiceEnds[i]; voiceEnds.length = k;
+  if (k >= MAXV) return false; voiceEnds.push(end); return true;
+}
 function playNote(inst, m, t, dur, opt) {
   if (!AC) return; opt = opt || {};
   var key = INST[inst], P = ST.patch[key], s = strips[key]; if (!s) return;
   var vel = opt.vel == null ? 1 : opt.vel, mm = m + 12 * P.oct, f = mtof(mm), peak = P.lvl * vel, A = Math.max(.002, P.a), hold = t + Math.max(dur, A + .01), R = Math.max(.02, P.r), end = hold + R * 4 + .05;
   if (P.wave == 'pluck') end = Math.max(end, t + Math.min(2, dur + 1.2));
   if (P.wave == 'piano' || P.wave == 'epiano' || P.wave == 'bell') end = hold + Math.max(R * 4, .3) + .05;
+  if (!voiceSlot(t, end)) return;
   var env = gn(0), ag = gn(1), filt = bq('lowpass', Math.min(18000, P.cut), P.res);
   env.gain.setValueAtTime(0, t); env.gain.linearRampToValueAtTime(peak, t + A);
   env.gain.setTargetAtTime(peak * P.s, t + A, Math.max(.01, P.d) / 3);
@@ -683,7 +689,7 @@ window.SOUND4 = {
   setExtMute: function (kind, i, v) { ext[kind][i] = v; applyMutes(); drawStrips(); },
   setVolume: function (v) { ST.master.vol = v; applyMaster(); syncAll(); saveSoon(); }, tempoChanged: function () { applyMaster(); }, syncTune: syncTune,
   /* v6: per ricostruire il motore su un AudioContext nuovo (se quello vecchio si blocca o produce NaN) */
-  reset: function () { AC = null; strips = {}; ksCache = {}; lastMidi = {}; revKey = ''; },
+  reset: function () { AC = null; strips = {}; ksCache = {}; lastMidi = {}; revKey = ''; voiceEnds = []; },
   probe: function () { return AC ? { bus: bus, out: out } : null; },
   get state() { return ST; }, get ctx() { return AC; }, kits: KITS, loadKit: loadKit, loadPreset: function (d) { loadPreset(d); syncAll(); },  mtof: mtof, levels: levels, get open_() { return uiOpen; }
 };
