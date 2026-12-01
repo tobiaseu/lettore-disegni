@@ -685,6 +685,6 @@ window.SOUND4 = {
   /* v6: per ricostruire il motore su un AudioContext nuovo (se quello vecchio si blocca o produce NaN) */
   reset: function () { AC = null; strips = {}; ksCache = {}; lastMidi = {}; revKey = ''; },
   probe: function () { return AC ? { bus: bus, out: out } : null; },
-  get state() { return ST; }, get ctx() { return AC; }, kits: KITS, loadKit: loadKit, mtof: mtof, levels: levels, get open_() { return uiOpen; }
+  get state() { return ST; }, get ctx() { return AC; }, kits: KITS, loadKit: loadKit, loadPreset: function (d) { loadPreset(d); syncAll(); },  mtof: mtof, levels: levels, get open_() { return uiOpen; }
 };
 })();
