@@ -22,6 +22,7 @@ a{color:inherit}
 
 /* ---------- header ---------- */
 header{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 20px}
+.homebtn{display:inline-flex;align-items:center;gap:6px;padding:8px 14px;border-radius:999px;background:#141414;color:#fff;font-weight:700;font-size:14px;text-decoration:none;white-space:nowrap;margin-right:4px}.homebtn:hover{background:#e4572e}
 .brand{display:flex;align-items:baseline;gap:10px;margin-right:auto;min-width:0}
 .brand h1{font-size:19px;margin:0;letter-spacing:-.015em;white-space:nowrap}
 .brand small{color:var(--muted);font-size:13px}
@@ -168,6 +169,11 @@ kbd{font:12px var(--mono);border:1px solid var(--line);border-radius:5px;padding
 #midiModal[hidden]{display:none}
 #wsModal{position:fixed;inset:0;background:rgba(20,20,20,.45);display:flex;align-items:center;justify-content:center;z-index:120;padding:16px}#wsModal[hidden],#wsRev[hidden]{display:none!important}
 .wscard{grid-template-columns:1fr;max-width:720px;max-height:90vh;overflow:auto}.wsstart{background:#e4572e;color:#fff;border-color:#e4572e}.wsstart.stop{background:#141414;border-color:#141414}
+.wsname{display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:600;margin:6px 0}.wsname input,.wsrow .wsn{font:inherit;font-weight:600;font-size:15px;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:#fff;color:#141414;min-width:0}
+.wsaudio{border:1px solid var(--line);border-radius:12px;padding:10px;margin:8px 0}.wsaudio .seg{display:inline-flex;margin-bottom:8px}.wsaudio .seg button{border:1px solid var(--line);background:#fff;padding:8px 12px;font:inherit;font-weight:600;cursor:pointer}.wsaudio .seg button:first-child{border-radius:999px 0 0 999px}.wsaudio .seg button:last-child{border-radius:0 999px 999px 0}.wsaudio .seg button.on{background:#141414;color:#fff;border-color:#141414}
+#wsMicBox[hidden]{display:none}.meters{display:grid;grid-template-columns:auto 1fr auto 1fr;gap:8px;align-items:center;font-size:12px;margin-top:8px}.mt{display:block;height:10px;border-radius:5px;background:#ecebe6;overflow:hidden}.mt b{display:block;height:100%;width:0;background:#1f9d55;transition:width .08s}
+.wsrow .wsn{flex:1;min-width:160px}.wsrow .wsmeta{font-size:12px;color:var(--muted);flex-basis:100%}.wsrow .wsparts{display:flex;gap:6px;flex-wrap:wrap;flex-basis:100%}.wsrow .wsparts .btn{font-size:12px;padding:4px 8px}.wsdel{color:#b4382e}
+.wsstore{font-size:12px;color:var(--muted);margin:4px 0 6px}
 .chk{display:flex;gap:8px;align-items:center;font-size:14px;margin:4px 0}
 .wsrow{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 0;border-top:1px solid var(--line)}.wsrow .btn{padding:6px 10px;font-size:13px}
 .wsbtn.rec{background:#e4572e;color:#fff;border-color:#e4572e}.wsbtn.rec i{background:#fff}
@@ -269,6 +275,7 @@ body{padding-bottom:44px}
 </head>
 <body>
 <header>
+  <a class="homebtn" href="index.html" title="Torna alla pagina con tutte le versioni">← Versioni</a>
   <div class="brand"><h1>Lettore di disegni</h1><small>v7 · sequencer di disegni e video del workshop</small></div>
   <nav class="seg" aria-label="Versione"><a href="index.html">v1</a><a href="v2.html">v2</a><a href="v3.html">v3</a><a href="v4.html">v4</a><a href="v5.html">v5</a><a href="v6.html">v6</a><a class="on" href="v7.html" aria-current="page">v7 sequencer</a></nav>
   <button class="inkbtn" id="bInk" title="Collega il telefono con l'app Inkody"><i></i><span id="inkTxt">Collega Inkody</span></button>
@@ -520,11 +527,20 @@ body{padding-bottom:44px}
       <button class="btn big wsstart" id="wsStart">● Inizia a registrare</button>
       <button class="btn" id="wsMark" title="Aggiungi una nota al registro in questo punto del video">📝 Segna un momento</button>
     </div>
-    <label class="chk"><input type="checkbox" id="wsMic"> registra anche il microfono (voci dei bambini: serve il consenso delle famiglie)</label>
+    <label class="wsname">Nome della registrazione <input id="wsName" type="text" placeholder="es. Gruppo 1 · classe 3B" maxlength="80"></label>
+    <div class="wsaudio">
+      <div class="seg" role="radiogroup" aria-label="Audio del video"><button class="on" data-mic="0">🎹 Solo strumento</button><button data-mic="1">🎹 + 🎤 Strumento e voci</button></div>
+      <div id="wsMicBox">
+        <div class="group"><select id="wsMicDev" class="tsel" aria-label="Microfono"></select><label class="muted">volume voci <input type="range" id="wsMicVol" min="0" max="2" step=".05" value="1"></label></div>
+        <div class="meters"><span>strumento</span><i class="mt"><b id="wsMtI"></b></i><span>voci</span><i class="mt"><b id="wsMtM"></b></i></div>
+        <p class="muted" style="font-size:12px;margin:4px 0 0">Lo strumento entra nel video direttamente (pulito). Il microfono prende voci e rumori della stanza; il suono delle casse viene tolto dal microfono per non sentirlo due volte. Si può accendere e spegnere anche durante la registrazione. Per registrare le voci dei bambini serve il consenso delle famiglie.</p>
+      </div>
+    </div>
     <label class="chk"><input type="checkbox" id="wsOverlay" checked> scrivi sul video ora, tempo, disegno e ultimo comando</label>
     <div class="inkst" id="wsState">—</div>
     <div class="inkst">ultimo evento: <b id="wsLast">—</b></div>
-    <h3 style="margin:14px 0 6px">Registrazioni</h3>
+    <h3 style="margin:14px 0 6px">Registrazioni salvate</h3>
+    <div class="wsstore" id="wsStore"></div>
     <div id="wsList"></div>
     <p class="muted" style="font-size:12px">Scarica tutto = video a pezzi da 10 minuti (.mp4 in Chrome recente, altrimenti .webm), sottotitoli .vtt con gli stessi nomi (VLC li carica da solo) e registro .csv per Excel. Chrome può chiedere il permesso di scaricare più file: rispondi Consenti.</p>
     <div class="inkacts"><button class="btn" id="wsClose">Chiudi</button></div>
@@ -4061,11 +4077,55 @@ var WS = (function () {
     w.onmessage = draw; w.postMessage(fps); return w;
   }
   /* ---------- audio verso il video ---------- */
-  function attachAudio() {
+  /* audio del video: strumento (preso direttamente dal mix, pulito) + voci dal microfono, ciascuno con il suo misuratore */
+  var PREF = 'lettore-v7-wsaudio', pref = { mic: true, dev: '', vol: 1 }, nodes = null;
+  try { var pv = JSON.parse(localStorage.getItem(PREF) || 'null'); if (pv) pref = Object.assign(pref, pv); } catch (e) {}
+  function savePref() { try { localStorage.setItem(PREF, JSON.stringify(pref)); } catch (e) {} }
+  function ensureNodes() {
     if (!AC) initAudio();
+    if (nodes && nodes.ac === AC) return nodes;
+    nodes = { ac: AC, inst: AC.createGain(), mic: AC.createGain(), anI: AC.createAnalyser(), anM: AC.createAnalyser(), buf: new Float32Array(1024) };
+    nodes.anI.fftSize = nodes.anM.fftSize = 1024; nodes.mic.gain.value = pref.mic ? pref.vol : 0;
+    var pr = SOUND4.probe(); if (pr) pr.out.connect(nodes.inst); nodes.inst.connect(nodes.anI); nodes.mic.connect(nodes.anM);
+    micNode = null; if (micStream) hookMic();
+    return nodes;
+  }
+  function hookMic() { try { if (micNode) micNode.disconnect(); micNode = AC.createMediaStreamSource(micStream); micNode.connect(nodes.mic); } catch (e) {} }
+  function micOn(cb) {
+    ensureNodes();
+    if (micStream && micStream.getAudioTracks().some(function (t) { return t.readyState == 'live'; })) { cb && cb(true); return; }
+    var c = { echoCancellation: true, noiseSuppression: false, autoGainControl: true }; if (pref.dev) c.deviceId = { exact: pref.dev };
+    navigator.mediaDevices.getUserMedia({ audio: c, video: false }).then(function (m) { micStream = m; hookMic(); listDevs(); cb && cb(true); })
+      .catch(function () { if (pref.dev) { pref.dev = ''; savePref(); micOn(cb); return; } toast('Microfono non disponibile: registro solo lo strumento'); cb && cb(false); });
+  }
+  function micOff() { if (micNode) { try { micNode.disconnect(); } catch (e) {} micNode = null; } if (micStream) { micStream.getTracks().forEach(function (t) { t.stop(); }); micStream = null; } }
+  function setMicMode(on, quiet) {
+    pref.mic = !!on; savePref(); renderAudioUi();
+    if (on) micOn(function (ok) { if (nodes) nodes.mic.gain.setTargetAtTime(ok ? pref.vol : 0, AC.currentTime, .05); if (!quiet) add('audio', ok ? '🎤 microfono acceso' : 'microfono non disponibile'); });
+    else { if (nodes) nodes.mic.gain.setTargetAtTime(0, AC.currentTime, .05); if (!quiet) add('audio', 'microfono spento'); if (!api.active) micOff(); }
+  }
+  function listDevs() {
+    var sel = $('wsMicDev'); if (!sel || !navigator.mediaDevices.enumerateDevices) return;
+    navigator.mediaDevices.enumerateDevices().then(function (ds) {
+      var mics = ds.filter(function (d) { return d.kind == 'audioinput'; }), curId = micStream && micStream.getAudioTracks()[0] && micStream.getAudioTracks()[0].getSettings().deviceId;
+      sel.innerHTML = mics.map(function (d, i) { return '<option value="' + d.deviceId + '">' + esc(d.label || 'Microfono ' + (i + 1)) + '</option>'; }).join('') || '<option>nessun microfono</option>';
+      if (curId) sel.value = curId; else if (pref.dev) sel.value = pref.dev;
+    });
+  }
+  function renderAudioUi() {
+    document.querySelectorAll('.wsaudio [data-mic]').forEach(function (b) { b.classList.toggle('on', (b.dataset.mic == '1') == pref.mic); });
+    var mb = $('wsMicBox'); if (mb) mb.hidden = false; var mv = $('wsMicVol'); if (mv) mv.value = pref.vol;
+    var mm = $('wsMtM'); if (mm) mm.parentNode.style.opacity = pref.mic ? 1 : .35;
+  }
+  function level(an) { an.getFloatTimeDomainData(nodes.buf); var p = 0; for (var i = 0; i < nodes.buf.length; i++) { var a = Math.abs(nodes.buf[i]); if (a > p) p = a; } return p; }
+  setInterval(function () {
+    var open = $('wsModal') && !$('wsModal').hidden; if (!nodes || !(open || api.active)) return;
+    [['wsMtI', nodes.anI], ['wsMtM', nodes.anM]].forEach(function (m) { var el = $(m[0]); if (!el) return; var v = level(m[1]), pc = Math.min(100, Math.round(Math.sqrt(v) * 110)); el.style.width = pc + '%'; el.style.background = v > .9 ? '#d23a2a' : v > .5 ? '#d08a00' : '#1f9d55'; });
+  }, 90);
+  function attachAudio() {
+    ensureNodes();
     wsDest = AC.createMediaStreamDestination();
-    var pr = SOUND4.probe(); if (pr) pr.out.connect(wsDest);
-    if (micStream) { try { micNode = AC.createMediaStreamSource(micStream); var mg = AC.createGain(); mg.gain.value = .9; micNode.connect(mg); mg.connect(wsDest); } catch (e) {} }
+    nodes.inst.connect(wsDest); nodes.mic.connect(wsDest);
   }
   function startSeg() {
     var m = mime(), st = cv.captureStream(30);
@@ -4096,26 +4156,26 @@ var WS = (function () {
     var go = function () {
       openDb(function () {
         var d = new Date(); log = []; lastShown = []; prev = null; seg = 0; chunkN = 0; bytes = 0; stopping = false;
-        sess = { id: 'ws-' + d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()) + '-' + pad(d.getHours()) + pad(d.getMinutes()) + pad(d.getSeconds()), start: d.toISOString(), mic: !!micStream, done: false, log: log };
+        var nm = ($('wsName') && $('wsName').value.trim()) || 'Workshop ' + pad(d.getDate()) + '-' + pad(d.getMonth() + 1) + ' ' + pad(d.getHours()) + '.' + pad(d.getMinutes());
+        sess = { id: 'ws-' + d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()) + '-' + pad(d.getHours()) + pad(d.getMinutes()) + pad(d.getSeconds()), name: nm, start: d.toISOString(), mic: !!micStream, done: false, log: log };
         cv = document.createElement('canvas'); cv.width = 1280; cv.height = 720; cx = cv.getContext('2d', { alpha: false });
         t0 = performance.now(); api.active = true;
         attachAudio(); draw(); drawW = ticker(30); startSeg(); putSess();
         timer = setInterval(function () { watch(); ui(); }, 500);
         try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch (e) {}
-        add('video', '● inizio registrazione workshop' + (micStream ? ' (con microfono)' : ''));
+        add('video', '● inizio registrazione «' + sess.name + '»' + (micStream && pref.mic ? ' · strumento + voci' : ' · solo strumento'));
         ui(); setTimeout(list, 600); toast('Registrazione del workshop partita');
       });
     };
-    if (opt && opt.mic) navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: true }, video: false }).then(function (m) { micStream = m; go(); }).catch(function () { toast('Microfono non disponibile: registro senza'); micStream = null; go(); });
-    else { micStream = null; go(); }
+    if (pref.mic) micOn(function () { go(); }); else go();
   };
   api.stop = function () {
     if (!api.active || stopping) return; stopping = true;
     add('video', '■ fine registrazione workshop');
     clearTimeout(rotateT); clearInterval(timer);
     var r = rec; rec = null;
-    var fin = function () { api.active = false; if (drawW) { drawW.terminate(); drawW = null; } if (micStream) { micStream.getTracks().forEach(function (t) { t.stop(); }); micStream = null; }
-      sess.done = true; putSess(); ui(); list(); toast('Video del workshop salvato: scaricalo da "Video workshop"'); };
+    var fin = function () { api.active = false; if (drawW) { drawW.terminate(); drawW = null; } if ($('wsModal').hidden) micOff();
+      if ($('wsName')) $('wsName').value = ''; sess.done = true; putSess(); ui(); list(); toast('Video del workshop salvato: scaricalo da "Video workshop"'); };
     if (r) { r.onstop = function () { setTimeout(fin, 300); }; try { r.requestData(); r.stop(); } catch (e) { fin(); } } else fin();
   };
   /* ---------- file da scaricare ---------- */
@@ -4172,17 +4232,21 @@ var WS = (function () {
     var q = function (x) { return '"' + String(x).replace(/"/g, '""') + '"'; };
     return 'tempo_workshop;pezzo_video;tempo_nel_video;ora;tipo;evento\n' + (s.log || []).map(function (e) { var d = new Date(e.wall); return [tc(e.t, 1), e.seg + 1, tc(e.ts, 1), pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds()), e.type, q(e.text)].join(';'); }).join('\n');
   }
+  function fname(s) { return ((s.name || s.id).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '-') || s.id).slice(0, 60); }
   function dl(blob, name) { var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 4000); }
   function ext(mt) { return /mp4/.test(mt) ? 'mp4' : 'webm'; }
   api.download = function (id, what, sg) {
     openDb(function (d) { d.transaction('sess').objectStore('sess').get(id).onsuccess = function (e) { var s = e.target.result; if (!s) return;
-      if (what == 'csv') dl(new Blob(['﻿' + csv(s)], { type: 'text/csv' }), s.id + '-registro.csv');
-      else if (what == 'json') dl(new Blob([JSON.stringify(s, null, 1)], { type: 'application/json' }), s.id + '-registro.json');
-      else if (what == 'vtt') dl(new Blob([vtt(s, sg)], { type: 'text/vtt' }), s.id + '-parte' + (sg + 1) + '.vtt');
-      else if (what == 'video') segBlob(id, sg, function (b, mt) { if (b) dl(b, s.id + '-parte' + (sg + 1) + '.' + ext(mt)); else toast('Questo pezzo di video è vuoto'); });
+      if (what == 'csv') dl(new Blob(['﻿' + csv(s)], { type: 'text/csv' }), fname(s) + '-registro.csv');
+      else if (what == 'json') dl(new Blob([JSON.stringify(s, null, 1)], { type: 'application/json' }), fname(s) + '-registro.json');
+      else if (what == 'vtt') dl(new Blob([vtt(s, sg)], { type: 'text/vtt' }), fname(s) + '-parte' + (sg + 1) + '.vtt');
+      else if (what == 'video') segBlob(id, sg, function (b, mt) { if (b) dl(b, fname(s) + '-parte' + (sg + 1) + '.' + ext(mt)); else toast('Questo pezzo di video è vuoto'); });
       else if (what == 'all') { var q = [], n = s.segs || 1; for (var k = 0; k < n; k++) { q.push(['video', k]); q.push(['vtt', k]); } q.push(['csv']);
         (function next() { var it = q.shift(); if (!it) return; api.download(id, it[0], it[1]); setTimeout(next, 900); })(); }
     }; });
+  };
+  api.rename = function (id, name) {
+    openDb(function (d) { var st = d.transaction('sess', 'readwrite').objectStore('sess'); st.get(id).onsuccess = function (e) { var s = e.target.result; if (!s) return; s.name = name; st.put(s); if (sess && sess.id == id) sess.name = name; toast('Rinominata: ' + name); }; });
   };
   api.remove = function (id) {
     openDb(function (d) { var tx = d.transaction(['sess', 'chunks'], 'readwrite'); tx.objectStore('sess').delete(id);
@@ -4200,7 +4264,7 @@ var WS = (function () {
         var old = v.querySelector('track'); if (old) old.remove();
         var tr = document.createElement('track'); tr.kind = 'subtitles'; tr.label = 'comandi'; tr.default = true; tr.src = URL.createObjectURL(new Blob([vtt(s, sg)], { type: 'text/vtt' })); v.appendChild(tr);
         var ents = (s.log || []).filter(function (x) { return x.seg == sg; }), ul = $('wsEvents');
-        $('wsRevTitle').textContent = s.id + ' · parte ' + (sg + 1) + ' di ' + (s.segs || 1);
+        $('wsRevTitle').textContent = (s.name || s.id) + ' · parte ' + (sg + 1) + ' di ' + (s.segs || 1);
         var segSel = $('wsSegSel'); segSel.innerHTML = ''; for (var k = 0; k < (s.segs || 1); k++) { var o = document.createElement('option'); o.value = k; o.textContent = 'parte ' + (k + 1); if (k == sg) o.selected = true; segSel.appendChild(o); }
         segSel.onchange = function () { api.review(id, +this.value); };
         var filt = $('wsFilter').value;
@@ -4221,19 +4285,28 @@ var WS = (function () {
   }
   function list() {
     var box = $('wsList'); if (!box) return;
+    if (navigator.storage && navigator.storage.estimate) navigator.storage.estimate().then(function (e) { var st = $('wsStore'); if (st) st.textContent = 'Spazio usato nel browser: ' + fmtB(e.usage || 0) + ' su ' + fmtB(e.quota || 0) + ' disponibili. Dopo il workshop salva i video sul computer e cancellali da qui.'; });
     openDb(function (d) {
       if (!d) { box.textContent = 'Database del browser non disponibile'; return; }
       d.transaction('sess').objectStore('sess').getAll().onsuccess = function (e) {
         var a = e.target.result.sort(function (x, y) { return y.start < x.start ? -1 : 1; });
         box.innerHTML = a.length ? '' : '<p class="muted">Nessuna registrazione ancora.</p>';
         a.forEach(function (s) {
-          var live = api.active && sess && s.id == sess.id, r = document.createElement('div'); r.className = 'wsrow';
-          var dt = new Date(s.start);
-          r.innerHTML = '<div><b>' + dt.toLocaleDateString('it-IT') + ' ' + pad(dt.getHours()) + ':' + pad(dt.getMinutes()) + '</b><span class="muted"> · ' + tc(s.dur || 0) + ' · ' + fmtB(s.bytes || 0) + ' · ' + (s.segs || 1) + ' pezz' + ((s.segs || 1) > 1 ? 'i' : 'o') + ' · ' + (s.log || []).length + ' eventi' + (s.done || live ? '' : ' · <b class="warn">interrotta, recuperata</b>') + (live ? ' · <b class="warn">in corso</b>' : '') + '</span></div>' +
-            '<div class="group"><button class="btn" data-a="review">Rivedi</button><button class="btn" data-a="all">Scarica tutto</button><button class="btn" data-a="csv">Registro .csv</button><button class="btn mx" data-a="del" title="Cancella questa registrazione">×</button></div>';
+          var live = api.active && sess && s.id == sess.id, r = document.createElement('div'), n = s.segs || 1; r.className = 'wsrow';
+          var dt = new Date(s.start), parts = '';
+          for (var k = 0; k < n; k++) parts += '<button class="btn" data-a="video" data-k="' + k + '" title="Salva solo questo pezzo (con i suoi sottotitoli)">⬇ parte ' + (k + 1) + '</button>';
+          r.innerHTML = '<input class="wsn" type="text" maxlength="80" aria-label="Nome della registrazione">' +
+            '<div class="group"><button class="btn" data-a="review">▶ Rivedi</button><button class="btn" data-a="all">⬇ Salva tutto</button><button class="btn" data-a="csv">Registro .csv</button><button class="btn wsdel" data-a="del">Elimina</button></div>' +
+            '<div class="wsmeta">' + dt.toLocaleDateString('it-IT') + ' ' + pad(dt.getHours()) + ':' + pad(dt.getMinutes()) + ' · durata ' + tc(s.dur || 0) + ' · ' + fmtB(s.bytes || 0) + ' · ' + n + ' pezz' + (n > 1 ? 'i' : 'o') + ' · ' + (s.log || []).length + ' eventi' + (s.mic ? ' · con voci' : '') + (s.done || live ? '' : ' · <b class="warn">interrotta, recuperata</b>') + (live ? ' · <b class="warn">in corso</b>' : '') + '</div>' +
+            (n > 1 ? '<div class="wsparts">' + parts + '</div>' : '');
+          var inp = r.querySelector('.wsn'); inp.value = s.name || s.id;
+          inp.onchange = function () { var v = inp.value.trim(); if (v) api.rename(s.id, v); else inp.value = s.name || s.id; };
+          inp.onkeydown = function (ev) { if (ev.key == 'Enter') inp.blur(); ev.stopPropagation(); };
           r.querySelectorAll('button').forEach(function (b) { b.onclick = function () { var a2 = b.dataset.a; if (live && a2 != 'csv') { toast('Ferma prima la registrazione'); return; }
-            if (a2 == 'del') { if (b.dataset.armed) api.remove(s.id); else { b.dataset.armed = 1; b.textContent = 'Sicuro?'; setTimeout(function () { delete b.dataset.armed; b.textContent = '×'; }, 3000); } return; }
-            if (a2 == 'review') api.review(s.id, 0); else api.download(s.id, a2); }; });
+            if (a2 == 'del') { if (b.dataset.armed) { api.remove(s.id); toast('Registrazione eliminata'); } else { b.dataset.armed = 1; b.textContent = 'Sicuro? Elimina'; b.style.background = '#b4382e'; b.style.color = '#fff'; setTimeout(function () { delete b.dataset.armed; b.textContent = 'Elimina'; b.style.background = ''; b.style.color = ''; }, 3000); } return; }
+            if (a2 == 'review') api.review(s.id, 0);
+            else if (a2 == 'video') { var k2 = +b.dataset.k; api.download(s.id, 'video', k2); setTimeout(function () { api.download(s.id, 'vtt', k2); }, 900); }
+            else api.download(s.id, a2); }; });
           box.appendChild(r);
         });
       };
@@ -4242,10 +4315,15 @@ var WS = (function () {
   api.list = list; api.ui = ui;
   api.get = function () { return { active: api.active, bytes: bytes, seg: seg, log: log, sess: sess }; };
   (function wsUi() {
-    $('bWs').onclick = function () { $('wsModal').hidden = false; ui(); list(); };
-    $('wsClose').onclick = function () { $('wsModal').hidden = true; };
-    $('wsModal').onclick = function (e) { if (e.target === this) this.hidden = true; };
-    $('wsStart').onclick = function () { if (api.active) api.stop(); else api.start({ mic: $('wsMic').checked }); };
+    function closeM() { $('wsModal').hidden = true; if (!api.active) micOff(); }
+    $('bWs').onclick = function () { $('wsModal').hidden = false; initAudioSafe(); ensureNodes(); renderAudioUi(); if (pref.mic) micOn(); listDevs(); ui(); list(); };
+    $('wsClose').onclick = closeM;
+    $('wsModal').onclick = function (e) { if (e.target === this) closeM(); };
+    $('wsStart').onclick = function () { if (api.active) api.stop(); else api.start(); };
+    document.querySelectorAll('.wsaudio [data-mic]').forEach(function (b) { b.onclick = function () { setMicMode(b.dataset.mic == '1'); }; });
+    $('wsMicVol').oninput = function () { pref.vol = +this.value; savePref(); if (nodes && pref.mic) nodes.mic.gain.setTargetAtTime(pref.vol, AC.currentTime, .05); };
+    $('wsMicDev').onchange = function () { pref.dev = this.value; savePref(); var was = !!micStream; micOff(); if (pref.mic && (was || api.active || !$('wsModal').hidden)) micOn(function (ok) { if (ok) add('audio', '🎤 microfono cambiato'); }); };
+    $('wsName').onkeydown = function (e) { e.stopPropagation(); };
     $('wsRevClose').onclick = function () { var v = $('wsVideo'); v.pause(); $('wsRev').hidden = true; };
     $('wsMark').onclick = function () { var t = prompt('Nota da segnare nel video (es. "gruppo 2 arriva")'); if (t) add('nota', '📝 ' + t); };
     window.addEventListener('beforeunload', function (e) { if (api.active) { putSess(); e.preventDefault(); e.returnValue = 'Stai registrando il workshop'; } });
