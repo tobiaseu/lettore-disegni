@@ -25,10 +25,14 @@ def main(argv=None):
     lf = foglio.LettoreFoglio()
     lm = foglio.LettoreMatrice() if cfg.matrice else None
     mis.passo_avvio('camera')
-    motore = suono.Motore(cfg, lf, lm, mis)
+    if cfg.audio_processo:
+        motore = suono.AudioProcesso(cfg)
+        motore.avvia()      # prima delle misure: il processo audio parte pulito
+    else:
+        motore = suono.AudioThread(cfg, lf, lm, mis)
+        motore.avvia()
     mis.passo_avvio('suono (batteria pronta)')
     mis.avvia()
-    motore.avvia()
     mis.fase('avvio')
 
     angoli_f = angoli_m = H = None
@@ -37,17 +41,20 @@ def main(argv=None):
     giro = 0
     t0 = time.monotonic()
     prev_nome = None
+    suona = rec = False
     if cfg.anteprima:
         os.makedirs(os.path.join(cfg.risultati, 'anteprima'), exist_ok=True)
     try:
         while time.monotonic() - t0 < cfg.durata:
             ora = time.monotonic() - t0
             # comandi (sul Pi sono i pulsanti; qui una sequenza fissa): PLAY dopo 1 s, REC dopo 5 s
-            if not motore.suona and ora > 1:
-                motore.suona = True
+            if not suona and ora > 1:
+                suona = True
+                motore.imposta(suona=True)
                 mis.fase('PLAY')
-            if cfg.rec and not motore.rec and ora > 5:
-                motore.rec = True
+            if cfg.rec and not rec and ora > 5:
+                rec = True
+                motore.imposta(rec=True)
                 mis.fase('REC')
             cam.attendi()
             with mis.tempo('camera · prendi la foto'):
@@ -89,22 +96,22 @@ def main(argv=None):
                 with mis.tempo('anteprima (immagine di controllo)'):
                     foglio.anteprima(lf, lm, angoli_f, angoli_m, frame,
                                      os.path.join(cfg.risultati, 'anteprima', 'ultima.jpg'))
+            motore.aggiorna(lf, lm)
             giro += 1
     except KeyboardInterrupt:
         pass
-    motore.suona = False
+    motore.imposta(suona=False)
     time.sleep(0.2)
     mis.fase('fine')
-    extra = {'buchi_audio': motore.buchi, 'ritardo_max_ms': motore.ritardo_max * 1000,
-             'blocco_ms': cfg.blocco / cfg.sample_rate * 1000,
+    time.sleep(0.6)   # un'ultima misura con tutto ancora in memoria
+    st = motore.ferma()
+    for nome, v in st.pop('tempi', {}).items():
+        mis.tempi[nome].extend(v)
+    extra = {'buchi_audio': st.get('buchi', -1), 'ritardo_max_ms': st.get('ritardo_max_ms', 0),
+             'blocco_ms': cfg.blocco / cfg.sample_rate * 1000, 'riserva_ms': cfg.riserva * cfg.blocco / cfg.sample_rate * 1000,
              'note_lette': sum(len(x) for x in lf.committed),
              'caselle_matrice': int(lm.grid.sum()) if lm is not None else None,
-             'cache_chitarra_mb': sum(b.nbytes for b in motore.synth.cache.values()) / 2 ** 20}
-    if cfg.rec:
-        with mis.tempo('REC · salva il file'):
-            extra['rec_mb'] = motore.salva_rec(os.path.join(cfg.risultati, 'registrazione-REC.wav')) / 2 ** 20
-    time.sleep(0.6)   # un'ultima misura con tutto ancora in memoria
-    motore.ferma()
+             'cache_chitarra_mb': st.get('cache_chitarra_mb', 0), 'rec_mb': st.get('rec_mb')}
     mis.ferma()
     cam.chiudi()
     mis.salva(cfg, extra)

@@ -57,12 +57,14 @@ Si aggiungono dopo `./simula.sh`, anche più di una:
 | `--risoluzione 640x480` | camera a risoluzione più bassa (normale 1280x720) |
 | `--fps 10` | meno foto al secondo dalla camera (normale 15) |
 | `--voci 12` | meno note insieme (normale 32) |
+| `--riserva 4` | riserva audio in blocchi da 10,7 ms (normale 8 = 85 ms): più alta = meno scatti, suono un po' più in ritardo |
+| `--no-audio-processo` | l'audio torna un thread dello stesso programma (come la prima versione): la lettura del foglio lo può bloccare |
 | `--bpm 120` | velocità (normale 90) |
 | `--durata 120` | secondi di prova (normale 60) |
 | `--ram 512m` | finto Pi con meno RAM (normale 780m: 1 GB meno sistema e grafica) |
 | `--cpu 0.3` | finto Pi più lento (normale 0.6: i 4 core del Pi 4 valgono circa 0,6 core di un M1) |
 | `--senza-limiti` | toglie i limiti, per confrontare con il Mac pieno |
-| `--confronta` | 6 prove da 30 s di fila: tutto, senza matrice, senza REC, senza anteprima, camera 640x480, minimo. Alla fine una tabella in `risultati/confronto/report.html` |
+| `--confronta` | 8 prove da 30 s di fila: tutto, senza matrice, senza REC, senza anteprima, camera 640x480, 5 letture al secondo, audio come prima, minimo. Alla fine una tabella in `risultati/confronto/report.html` |
 
 Esempi:
 
@@ -103,7 +105,7 @@ Accetta le stesse opzioni (`--no-rec`, `--risoluzione 640x480`, ...). Alla fine 
 - `lettore/`: il programma in Python
   - `camera.py` finta camera (foto e video di `prove/`) e camera vera (picamera2 o webcam USB)
   - `foglio.py` ricerca di foglio e matrice, lettura di note e colori, lettura della matrice, anteprima
-  - `suono.py` linea del tempo, sintetizzatore, REC, barra LED
+  - `suono.py` linea del tempo, sintetizzatore, REC, barra LED; l'audio gira in un processo a parte (in Python due thread non lavorano mai davvero insieme, quindi la lettura del foglio faceva scattare il suono)
   - `misura.py` misure di RAM e CPU, `report.py` report testo e HTML
 - `prove/`: foto di prova del prototipo in cartone (30 Nov e 25 Nov 2026)
 - `installa-sul-pi.sh`: per il Pi vero

@@ -206,8 +206,8 @@ class Motore:
         self.wav.setsampwidth(2)
         self.wav.setframerate(self.sr)
         durata_blocco = self.blocco / self.sr
-        # una scheda audio vera ha qualche blocco di riserva: qui 4 blocchi (~43 ms)
-        riserva = 4 * durata_blocco
+        # una scheda audio vera ha qualche blocco di riserva (normale 8 blocchi, ~85 ms)
+        riserva = self.cfg.riserva * durata_blocco
         t0 = time.monotonic()
         k = 0
         while not self._stop.is_set():
@@ -233,7 +233,8 @@ class Motore:
                 if status.output_underflow:
                     self.buchi += 1
                 outdata[:, 0] = self.blocco_audio()
-            self.stream = sd.OutputStream(samplerate=self.sr, blocksize=self.blocco, channels=1, dtype='int16', callback=cb)
+            self.stream = sd.OutputStream(samplerate=self.sr, blocksize=self.blocco, channels=1, dtype='int16', callback=cb,
+                                          latency=self.cfg.riserva * self.blocco / self.sr)
             self.stream.start()
         else:
             os.makedirs(self.cfg.risultati, exist_ok=True)
@@ -257,3 +258,140 @@ class Motore:
             w.setframerate(self.sr)
             w.writeframes(np.concatenate(self.rec_blocchi).tobytes())
         return sum(b.nbytes for b in self.rec_blocchi)
+
+
+# ====================================================================== audio in un processo a parte
+# In Python due thread dello stesso programma non lavorano mai davvero insieme (il "GIL"): mentre la lettura del foglio
+# calcola, l'audio aspetta e il suono può scattare. In un processo a parte l'audio ha il suo Python e il suo core del Pi.
+# Il foglio letto e la matrice passano in una piccola memoria condivisa (64 colonne x 24 note + 4 x 16 caselle).
+MAXN = 24
+C_SUONA, C_REC, C_STOP = 0, 1, 2
+
+
+class _Durate:
+    """Come Misure.tempo, ma nel processo audio: tiene le durate e le scrive in un file alla fine."""
+
+    def __init__(self):
+        from collections import defaultdict
+        self.tempi = defaultdict(list)
+
+    def tempo(self, nome):
+        from contextlib import contextmanager
+
+        @contextmanager
+        def cm():
+            t = time.perf_counter()
+            try:
+                yield
+            finally:
+                self.tempi[nome].append((time.perf_counter() - t) * 1000)
+        return cm()
+
+
+class _VistaNote:
+    def __init__(self, arr):
+        self.a = arr
+
+    @property
+    def committed(self):
+        return self
+
+    def __getitem__(self, c):
+        riga = self.a[c]
+        return [(int(i), float(y)) for i, y in riga[riga[:, 0] >= 0]]
+
+
+class _VistaGriglia:
+    def __init__(self, arr):
+        self.grid = arr
+
+
+def _processo_audio(cfg, note_raw, griglia_raw, ctrl):
+    import json
+    note = np.frombuffer(note_raw, np.float32).reshape(COLS, MAXN, 2)
+    griglia = np.frombuffer(griglia_raw, np.int8).reshape(4, 16)
+    dur = _Durate()
+    m = Motore(cfg, _VistaNote(note), _VistaGriglia(griglia) if cfg.matrice else None, dur)
+    m.avvia()
+    while not ctrl[C_STOP]:
+        m.suona, m.rec = bool(ctrl[C_SUONA]), bool(ctrl[C_REC])
+        time.sleep(0.02)
+    stats = {'buchi': m.buchi, 'ritardo_max_ms': m.ritardo_max * 1000,
+             'cache_chitarra_mb': sum(b.nbytes for b in m.synth.cache.values()) / 2 ** 20}
+    if cfg.rec:
+        t = time.perf_counter()
+        stats['rec_mb'] = m.salva_rec(os.path.join(cfg.risultati, 'registrazione-REC.wav')) / 2 ** 20
+        dur.tempi['REC · salva il file'].append((time.perf_counter() - t) * 1000)
+    m.ferma()
+    stats['tempi'] = dur.tempi
+    with open(os.path.join(cfg.risultati, 'audio-processo.json'), 'w') as f:
+        json.dump(stats, f)
+
+
+class AudioProcesso:
+    """Stessa interfaccia del Motore, ma l'audio gira in un processo a parte."""
+
+    def __init__(self, cfg):
+        import multiprocessing as mp
+        self.cfg = cfg
+        ctx = mp.get_context('spawn')   # processo nuovo e pulito: carica solo numpy, non OpenCV
+        self.note_raw = ctx.RawArray('f', COLS * MAXN * 2)
+        self.griglia_raw = ctx.RawArray('b', 64)
+        self.ctrl = ctx.RawArray('b', 4)
+        self.note = np.frombuffer(self.note_raw, np.float32).reshape(COLS, MAXN, 2)
+        self.note[..., 0] = -1
+        self.griglia = np.frombuffer(self.griglia_raw, np.int8).reshape(4, 16)
+        self.p = ctx.Process(target=_processo_audio, args=(cfg, self.note_raw, self.griglia_raw, self.ctrl),
+                             name='audio', daemon=True)
+        self.stats = {}
+
+    def avvia(self):
+        self.p.start()
+
+    def imposta(self, suona=None, rec=None):
+        if suona is not None:
+            self.ctrl[C_SUONA] = int(suona)
+        if rec is not None:
+            self.ctrl[C_REC] = int(rec)
+
+    def aggiorna(self, lf, lm):
+        buf = np.full((COLS, MAXN, 2), -1, np.float32)
+        for c, notes in enumerate(lf.committed):
+            for k, (i, y) in enumerate(notes[:MAXN]):
+                buf[c, k] = (i, y)
+        self.note[:] = buf
+        if lm is not None:
+            self.griglia[:] = lm.grid
+
+    def ferma(self):
+        import json
+        self.ctrl[C_STOP] = 1
+        self.p.join(15)
+        try:
+            with open(os.path.join(self.cfg.risultati, 'audio-processo.json')) as f:
+                self.stats = json.load(f)
+        except OSError:
+            self.stats = {'buchi': -1}
+        return self.stats
+
+
+class AudioThread(Motore):
+    """L'audio come thread dello stesso programma (il modo di prima, per confrontare)."""
+
+    def imposta(self, suona=None, rec=None):
+        if suona is not None:
+            self.suona = suona
+        if rec is not None:
+            self.rec = rec
+
+    def aggiorna(self, lf, lm):
+        pass   # legge direttamente lf e lm
+
+    def ferma(self):
+        stats = {'buchi': self.buchi, 'ritardo_max_ms': self.ritardo_max * 1000,
+                 'cache_chitarra_mb': sum(b.nbytes for b in self.synth.cache.values()) / 2 ** 20}
+        if self.cfg.rec:
+            with self.mis.tempo('REC · salva il file'):
+                stats['rec_mb'] = self.salva_rec(os.path.join(self.cfg.risultati, 'registrazione-REC.wav')) / 2 ** 20
+        super().ferma()
+        return stats

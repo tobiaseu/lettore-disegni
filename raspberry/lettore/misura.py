@@ -67,6 +67,7 @@ class Misure:
         self.lock = threading.Lock()
         self._stop = threading.Event()
         self._cpu_thr_prima = {}
+        self._figli = {}
         self._th = None
         self.passo_avvio('python avviato')
 
@@ -112,6 +113,7 @@ class Misure:
                 mi = self.p.memory_info()
                 uss = None
             usata, picco, lim = cgroup_memoria()
+            rss_figli = uss_figli = 0
             cpu = self.p.cpu_percent(None)
             # CPU di ogni thread: nomi presi da threading (gli id nativi coincidono con quelli di psutil)
             for t in threading.enumerate():
@@ -124,8 +126,29 @@ class Misure:
                 self._cpu_thr_prima[t.id] = tot
                 n = nomi.get(t.id, 'librerie')
                 thr[n] = thr.get(n, 0) + (tot - prima) / self.intervallo * 100
+            # processi figli (l'audio in un processo a parte): la loro RAM e CPU si sommano
+            for ch in self.p.children(recursive=True):
+                try:
+                    if ch.pid not in self._figli:
+                        self._figli[ch.pid] = ch
+                        ch.cpu_percent(None)
+                        continue
+                    ch = self._figli[ch.pid]
+                    try:
+                        cu = ch.memory_full_info().uss
+                    except (psutil.AccessDenied, AttributeError):
+                        cu = 0
+                    mi_rss = ch.memory_info().rss
+                    c = ch.cpu_percent(None)
+                    rss_figli = rss_figli + mi_rss
+                    uss_figli = uss_figli + cu
+                    cpu += c
+                    thr['audio (processo a parte)'] = thr.get('audio (processo a parte)', 0) + c
+                except psutil.Error:
+                    pass
             self.serie.append({
-                't': round(time.monotonic() - self.t0, 2), 'rss': mi.rss, 'uss': uss,
+                't': round(time.monotonic() - self.t0, 2), 'rss': mi.rss + rss_figli, 'uss': (uss or 0) + uss_figli,
+                'rss_audio': rss_figli,
                 'cgroup': usata, 'cgroup_picco': picco, 'cgroup_limite': lim, 'cpu': cpu, 'thread': thr,
             })
 

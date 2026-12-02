@@ -67,6 +67,8 @@ def testo(d):
     L.append(' Durata %.0f s · camera %dx%d a %.0f fps · %d bpm' % (d['durata_reale'], cfg['larghezza'], cfg['altezza'], cfg['fps'], cfg['bpm']))
     L.append(' Funzioni: matrice %s · REC %s · anteprima %s · LED %s · voci max %d · cache chitarra %s' % (
         on(cfg['matrice']), on(cfg['rec']), on(cfg['anteprima']), on(cfg['led']), cfg['voci'], on(cfg['chitarra_cache'])))
+    L.append(' Audio: %s · riserva %d blocchi (%.0f ms)' % ('processo a parte' if cfg.get('audio_processo') else 'thread nello stesso programma',
+                                                      cfg.get('riserva', 4), cfg.get('riserva', 4) * cfg['blocco'] / cfg['sample_rate'] * 1000))
     if r['limite']:
         L.append(' Limiti del finto Pi: RAM %.0f MB · CPU %s core del Mac' % (r['limite'], ('%.2f' % r['cpu_limite']) if r['cpu_limite'] else 'senza limite'))
     L.append('')
@@ -101,7 +103,7 @@ def testo(d):
     dur = d['durata_reale'] or 1
     for k, v in sorted(d['funzioni'].items(), key=lambda x: -x[1]['totale_s']):
         L.append('   %-30s %6d %6.1f ms %6.1f %7.1f   %5.1f%%' % (k[:30], v['volte'], v['media_ms'], v['p95_ms'], v['max_ms'], v['totale_s'] / dur * 100))
-    L.append('   (l\'audio ha %.1f ms per ogni blocco: se "audio" supera questo tempo, il suono scatta)' % ex.get('blocco_ms', 0))
+    L.append('   (l\'audio ha %.1f ms per ogni blocco e %.0f ms di riserva: se resta fermo più della riserva, il suono scatta)' % (ex.get('blocco_ms', 0), ex.get('riserva_ms', 43)))
     L.append('')
     L.append(' Letto alla fine: %d note sul foglio, %s caselle della matrice' % (ex.get('note_lette', 0), ex.get('caselle_matrice')))
     L.append('=' * 66)

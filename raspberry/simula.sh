@@ -3,7 +3,7 @@
 #
 #   ./simula.sh                        prova di 60 s con tutte le funzioni
 #   ./simula.sh --no-matrice --no-rec  togli delle funzioni (vedi README.md per l'elenco)
-#   ./simula.sh --confronta            6 prove di fila, togliendo una funzione alla volta
+#   ./simula.sh --confronta            8 prove di fila, togliendo una funzione alla volta
 #   ./simula.sh --ram 512m --cpu 0.3   cambia i limiti del finto Pi
 #
 # Serve Docker Desktop oppure OrbStack, aperto. La prima volta prepara il finto Pi (qualche minuto).
@@ -104,9 +104,11 @@ if [ "$CONFRONTA" = "1" ]; then
   prova senza-rec "${D[@]}" --no-rec "${ARGS[@]}"
   prova senza-anteprima "${D[@]}" --no-anteprima "${ARGS[@]}"
   prova camera-640x480 "${D[@]}" --risoluzione 640x480 "${ARGS[@]}"
+  prova 5-letture-al-secondo "${D[@]}" --fps 5 "${ARGS[@]}"
+  prova audio-come-prima "${D[@]}" --no-audio-processo --riserva 4 "${ARGS[@]}"
   prova minimo "${D[@]}" --no-matrice --no-rec --no-anteprima --no-led --no-chitarra-cache --risoluzione 640x480 --voci 12 "${ARGS[@]}"
   NOMI=()
-  for n in tutto senza-matrice senza-rec senza-anteprima camera-640x480 minimo; do
+  for n in tutto senza-matrice senza-rec senza-anteprima camera-640x480 5-letture-al-secondo audio-come-prima minimo; do
     [ -f "risultati/$n/misure.json" ] && NOMI+=("risultati/$n")
   done
   report risultati/confronto "${NOMI[@]}"

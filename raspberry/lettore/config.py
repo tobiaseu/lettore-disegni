@@ -29,6 +29,8 @@ class Config:
     secondi_per_foto: float = 10.0
     sample_rate: int = 48000
     blocco: int = 512             # campioni audio per blocco (10,7 ms a 48 kHz)
+    riserva: int = 8              # blocchi audio di riserva (8 = 85 ms): più alto = meno scatti, suono un po' più in ritardo
+    audio_processo: bool = True   # audio in un processo a parte (non viene fermato dalla lettura del foglio)
     risultati: str = 'risultati'
     nome: str = 'prova'
 
@@ -40,10 +42,11 @@ def leggi_argomenti(argv=None):
     p.add_argument('--bpm', type=int, default=c.bpm)
     p.add_argument('--risoluzione', default='%dx%d' % (c.larghezza, c.altezza), help='es. 1280x720 o 640x480')
     p.add_argument('--fps', type=float, default=c.fps)
-    for nome in ('matrice', 'rec', 'anteprima', 'led', 'chitarra_cache'):
+    for nome in ('matrice', 'rec', 'anteprima', 'led', 'chitarra_cache', 'audio_processo'):
         p.add_argument('--' + nome.replace('_', '-'), dest=nome, action='store_true', default=getattr(c, nome))
         p.add_argument('--no-' + nome.replace('_', '-'), dest=nome, action='store_false')
     p.add_argument('--voci', type=int, default=c.voci)
+    p.add_argument('--riserva', type=int, default=c.riserva)
     p.add_argument('--audio', choices=['file', 'casse'], default=c.audio)
     p.add_argument('--sorgente', default=c.sorgente)
     p.add_argument('--secondi-per-foto', dest='secondi_per_foto', type=float, default=c.secondi_per_foto)
@@ -53,6 +56,6 @@ def leggi_argomenti(argv=None):
     w, h = a.risoluzione.lower().split('x')
     cfg = Config(durata=a.durata, bpm=a.bpm, larghezza=int(w), altezza=int(h), fps=a.fps,
                  matrice=a.matrice, rec=a.rec, anteprima=a.anteprima, led=a.led, voci=a.voci,
-                 chitarra_cache=a.chitarra_cache, audio=a.audio, sorgente=a.sorgente,
+                 chitarra_cache=a.chitarra_cache, audio_processo=a.audio_processo, riserva=a.riserva, audio=a.audio, sorgente=a.sorgente,
                  secondi_per_foto=a.secondi_per_foto, risultati=a.risultati, nome=a.nome)
     return cfg
