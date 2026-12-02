@@ -115,16 +115,18 @@ def grafico(d, w=720, h=240):
     T = max(x['t'] for x in s) or 1
     top = max(RAM_PI_MB, max(x['rss'] for x in s) / MB + SISTEMA_MB) * 1.08
     X = lambda t: 50 + (w - 70) * t / T
-    Y = lambda mb: h - 30 - (h - 50) * mb / top
+    Y = lambda mb: h - 30 - (h - 70) * mb / top
     pts = ' '.join('%.1f,%.1f' % (X(x['t']), Y(x['rss'] / MB + SISTEMA_MB)) for x in s)
     sist = ' '.join('%.1f,%.1f' % (X(x['t']), Y(SISTEMA_MB)) for x in s)
     o = ['<svg viewBox="0 0 %d %d" role="img" aria-label="RAM nel tempo">' % (w, h)]
     for mb in range(0, int(top), 200):
         o.append('<line x1="50" x2="%d" y1="%.1f" y2="%.1f" class="g"/><text x="44" y="%.1f" class="ax" text-anchor="end">%d</text>' % (w - 20, Y(mb), Y(mb), Y(mb) + 4, mb))
     o.append('<line x1="50" x2="%d" y1="%.1f" y2="%.1f" class="lim"/><text x="%d" y="%.1f" class="limt" text-anchor="end">Pi 4 · 1 GB (~%d MB)</text>' % (w - 20, Y(RAM_PI_MB), Y(RAM_PI_MB), w - 22, Y(RAM_PI_MB) - 6, RAM_PI_MB))
+    k = 0
     for t, f in d['fasi']:
         if f in ('PLAY', 'REC') or f.startswith('foto'):
-            o.append('<line x1="%.1f" x2="%.1f" y1="20" y2="%d" class="f"/><text x="%.1f" y="16" class="ax">%s</text>' % (X(t), X(t), h - 30, X(t) + 3, html.escape(f.replace('foto: ', '')[:22])))
+            o.append('<line x1="%.1f" x2="%.1f" y1="20" y2="%d" class="f"/><text x="%.1f" y="%d" class="ax">%s</text>' % (X(t), X(t), h - 30, X(t) + 3, 12 + (k % 3) * 11, html.escape(f.replace('foto: ', '')[:22])))
+            k += 1
     o.append('<polyline points="%s" class="sys"/>' % sist)
     o.append('<polyline points="%s" class="ram"/>' % pts)
     o.append('<text x="50" y="%d" class="ax">0 s</text><text x="%d" y="%d" class="ax" text-anchor="end">%.0f s</text>' % (h - 10, w - 20, h - 10, T))
