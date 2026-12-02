@@ -72,8 +72,8 @@ prova() {   # prova NOME [opzioni del lettore...]
   docker rm -f lettore-pi-prova >/dev/null 2>&1
   docker run --name lettore-pi-prova --platform "$PIATTAFORMA" "${limiti[@]}" \
     --user "$(id -u):$(id -g)" \
-    -v "$PWD/prove:/home/pi/lettore-disegni/prove:ro" \
-    -v "$PWD/risultati:/home/pi/lettore-disegni/risultati" \
+    -v "$PWD/prove:/opt/lettore-disegni/prove:ro" \
+    -v "$PWD/risultati:/opt/lettore-disegni/risultati" \
     "$IMMAGINE" --risultati "$out" --nome "$nome" "$@"
   local codice=$?
   local oom
@@ -91,7 +91,7 @@ prova() {   # prova NOME [opzioni del lettore...]
 
 report() {   # report CARTELLA_USCITA CARTELLE...
   docker run --rm --platform "$PIATTAFORMA" --user "$(id -u):$(id -g)" \
-    -v "$PWD/risultati:/home/pi/lettore-disegni/risultati" \
+    -v "$PWD/risultati:/opt/lettore-disegni/risultati" \
     --entrypoint python3 "$IMMAGINE" -m lettore.report --uscita "$@"
 }
 
