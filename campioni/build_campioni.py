@@ -17,6 +17,7 @@ INST = {  # strumento: (nota più bassa MIDI, nota più alta MIDI, sustain in lo
     "piano": ("Piano", 48, 84, False), "guitar": ("Guitar", 48, 84, False), "bass": ("Bass", 36, 72, True)}
 IT = ["Do", "Do#", "Re", "Re#", "Mi", "Fa", "Fa#", "Sol", "Sol#", "La", "La#", "Si"]
 def nname(m): return f"{IT[m % 12]}{m // 12 - 1}"
+DRUMS = {"kick": "Cassa", "clap": "Battimani", "hat": "Hi-hat", "snare": "Rullante"}  # chiave nell'app -> nome file in Percussioni/
 GAP = int(0.06 * SR)        # silenzio tra una nota e la successiva nel file
 LEAD = int(0.05 * SR)
 FADE_IN, FADE_OUT, XF = int(0.002 * SR), int(0.025 * SR), int(0.03 * SR)
@@ -95,6 +96,14 @@ def main(src, out):
             fn = f"{key}-{tag}.flac"; flac(os.path.join(out, fn), pcm)
             man["inst"][key][tag] = {"f": fn, "n": notes}
             report.append(f"{fn}: {len(notes)} note, {nloop} con loop, {os.path.getsize(os.path.join(out, fn)) / 1e6:.1f} MB")
+    pdir = os.path.join(src, "Percussioni")      # v8: le 4 percussioni, un solo file (cassa, battimani, hi-hat, rullante)
+    if os.path.isdir(pdir):
+        parts = [np.zeros((LEAD, 2))]; pos = LEAD; notes = {}
+        for key, name in DRUMS.items():
+            x = load(os.path.join(pdir, name + ".wav")); parts += [x, np.zeros((GAP, 2))]; notes[key] = [pos, len(x)]; pos += len(x) + GAP
+        pcm = np.clip(np.round(np.concatenate(parts) * 32767), -32768, 32767).astype(np.int16)
+        flac(os.path.join(out, "percussioni.flac"), pcm); man["drums"] = {"f": "percussioni.flac", "n": notes}
+        report.append(f"percussioni.flac: {len(notes)} suoni, {os.path.getsize(os.path.join(out, 'percussioni.flac')) / 1e6:.2f} MB")
     with open(os.path.join(out, "manifest.json"), "w") as f: json.dump(man, f, separators=(",", ":"))
     print("\n".join(report))
 
