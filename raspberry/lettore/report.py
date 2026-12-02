@@ -14,7 +14,10 @@ SISTEMA_MB = 120      # Pi OS Lite acceso, senza schermo, con Wi-Fi e ssh
 
 def carica(cartella):
     with open(os.path.join(cartella, 'misure.json')) as f:
-        return json.load(f)
+        d = json.load(f)
+    e = os.path.join(cartella, 'esito.txt')
+    d['esito'] = open(e).read().strip() if os.path.exists(e) else None
+    return d
 
 
 def riassunto(d):
@@ -36,10 +39,14 @@ def riassunto(d):
         'cpu': cpu, 'thread': thr, 'totale_pi': totale, 'quota': totale / RAM_PI_MB,
         'letture_s': c.get('letture foglio', 0) / dur, 'foto_s': c.get('foto', 0) / dur,
         'buchi': d['extra'].get('buchi_audio', 0), 'cpu_limite': d.get('cpu_limite'),
+        'chiuso': bool(d.get('esito')), 'dopo_s': s[-1]['t'] if s else 0,
     }
 
 
 def giudizio(r):
+    if r['chiuso']:
+        return (('rosso', 'RAM finita: il programma è stato chiuso dopo circa %.0f s' % r['dopo_s']),
+                ('rosso', 'Il programma non è arrivato alla fine'))
     if r['quota'] < .6:
         ram = ('verde', 'Ci sta largo in 1 GB')
     elif r['quota'] < .85:
@@ -92,6 +99,8 @@ def testo(d):
         L.append('   %-32s  %5.1f MB' % ('note già trasposte in cache', ex.get('cache_campioni_mb', 0)))
     else:
         L.append('   %-32s  %5.1f MB' % ('suoni di chitarra in cache', ex.get('cache_chitarra_mb', 0)))
+    if ex.get('video_mb'):
+        L.append('   %-32s  %5.1f MB  (caso limite: ogni foto resta in RAM)' % ('video in RAM', ex['video_mb']))
     if ex.get('rec_mb') is not None:
         L.append('   %-32s  %5.1f MB  (cresce di ~5,5 MB al minuto)' % ('registrazione REC in RAM', ex['rec_mb']))
     L.append('')
@@ -162,13 +171,15 @@ svg{width:100%;height:auto}.g{stroke:var(--line)}.ax{fill:var(--mute);font-size:
 """
 
 
-def pagina(cartelle):
+def pagina(cartelle, ultimo=False):
     dati = [carica(c) for c in cartelle]
-    d = dati[0]
+    d = dati[-1] if ultimo else dati[0]
     txt, r, ram, cpu = testo(d)
     o = ['<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">',
          '<title>Prova Raspberry Pi</title><style>%s</style></head><body><main>' % CSS]
     o.append('<h1>Il lettore su un Raspberry Pi 4 da 1 GB</h1>')
+    if d.get('esito'):
+        o.append('<p><span class="pill rosso">%s</span></p>' % html.escape(d['esito']))
     o.append('<p class="sub">Prova "%s" · %.0f secondi · simulata sul Mac con RAM e CPU limitate come il Pi</p>' % (html.escape(r['nome']), d['durata_reale']))
     o.append('<div class="v"><div class="card"><div class="leg">RAM sul Pi (programma + sistema)</div><div class="big">%.0f MB</div>'
              '<div class="leg">su circa %d MB · %.0f%%</div><p><span class="pill %s">%s</span></p></div>' % (r['totale_pi'], RAM_PI_MB, r['quota'] * 100, ram[0], ram[1]))
@@ -194,8 +205,9 @@ def pagina(cartelle):
         for x in dati:
             q = riassunto(x)
             g = giudizio(q)
-            o.append('<tr><td>%s</td><td>%.0f MB</td><td><span class="pill %s">%.0f MB</span></td><td>%.0f%%</td><td>%.1f</td><td>%d</td></tr>'
-                     % (html.escape(q['nome']), q['rss'], g[0][0], q['totale_pi'], q['cpu'], q['letture_s'], q['buchi']))
+            o.append('<tr><td>%s</td><td>%.0f MB</td><td><span class="pill %s">%.0f MB</span></td><td>%.0f%%</td><td>%.1f</td><td>%s</td></tr>'
+                     % (html.escape(q['nome']), q['rss'], g[0][0], q['totale_pi'], q['cpu'], q['letture_s'],
+                        'chiuso dopo %.0f s' % q['dopo_s'] if q['chiuso'] else q['buchi']))
         o.append('</table></div>')
     o.append('<h2>Report completo</h2><div class="card wrap"><pre>%s</pre></div>' % html.escape(txt))
     o.append('<p class="leg">La RAM misurata qui è affidabile (stesso tipo di processore ARM e stessi programmi del Pi). La CPU è una stima: '
@@ -208,12 +220,16 @@ def tabella_confronto(cartelle):
     for c in cartelle:
         q = riassunto(carica(c))
         g = giudizio(q)
-        L.append('   %-22s %6.0f MB %7.0f MB %5.0f%% %9.1f %6d  %s' % (q['nome'][:22], q['rss'], q['totale_pi'], q['cpu'], q['letture_s'], q['buchi'], g[0][0]))
+        L.append('   %-22s %6.0f MB %7.0f MB %5.0f%% %9.1f %6s  %s' % (q['nome'][:22], q['rss'], q['totale_pi'], q['cpu'], q['letture_s'],
+                                                             '-' if q['chiuso'] else q['buchi'], 'CHIUSO dopo %.0f s: RAM finita' % q['dopo_s'] if q['chiuso'] else g[0][0]))
     return '\n'.join(L)
 
 
 def main(argv):
     uscita = None
+    ultimo = False
+    if argv[:1] == ['--ultimo']:      # pagina principale sull'ultima prova (la più pesante)
+        ultimo, argv = True, argv[1:]
     if argv[:1] == ['--uscita']:
         uscita, argv = argv[1], argv[2:]
     cartelle = [c for c in argv if os.path.exists(os.path.join(c, 'misure.json'))]
@@ -222,7 +238,7 @@ def main(argv):
         return 1
     uscita = uscita or cartelle[0]
     os.makedirs(uscita, exist_ok=True)
-    pag, txt = pagina(cartelle)
+    pag, txt = pagina(cartelle, ultimo)
     with open(os.path.join(uscita, 'report.html'), 'w') as f:
         f.write(pag)
     with open(os.path.join(uscita, 'report.txt'), 'w') as f:

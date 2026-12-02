@@ -68,6 +68,8 @@ class Misure:
         self._stop = threading.Event()
         self._cpu_thr_prima = {}
         self._figli = {}
+        self.cfg = None
+        self.extra_parziale = {}
         self._th = None
         self.passo_avvio('python avviato')
 
@@ -151,12 +153,20 @@ class Misure:
                 'rss_audio': rss_figli,
                 'cgroup': usata, 'cgroup_picco': picco, 'cgroup_limite': lim, 'cpu': cpu, 'thread': thr,
             })
+            # ogni 2 s salvo le misure fatte finora: se la RAM finisce e il programma viene chiuso, il report c'è lo stesso
+            if self.cfg is not None and len(self.serie) % 4 == 0:
+                try:
+                    self.salva(self.cfg, dict(self.extra_parziale, parziale=True))
+                except (OSError, RuntimeError):
+                    pass
 
     # ---- salvataggio ----
     def salva(self, cfg, extra):
         os.makedirs(self.cartella, exist_ok=True)
         funz = {}
-        for k, v in self.tempi.items():
+        with self.lock:
+            tempi = {k: list(v) for k, v in self.tempi.items()}
+        for k, v in tempi.items():
             if not v:
                 continue
             s = sorted(v)
@@ -164,9 +174,11 @@ class Misure:
                        'max_ms': s[-1], 'totale_s': sum(v) / 1000}
         dati = {
             'config': cfg.__dict__, 'avvio': self.avvio, 'serie': self.serie, 'funzioni': funz,
-            'contatori': dict(self.contatori), 'fasi': self.fasi, 'cpu_limite': cgroup_cpu_limite(),
+            'contatori': dict(self.contatori), 'fasi': list(self.fasi), 'cpu_limite': cgroup_cpu_limite(),
             'durata_reale': time.monotonic() - self.t0, 'extra': extra,
         }
-        with open(os.path.join(self.cartella, 'misure.json'), 'w') as f:
+        tmp = os.path.join(self.cartella, 'misure.json.tmp')
+        with open(tmp, 'w') as f:
             json.dump(dati, f, indent=1)
+        os.replace(tmp, os.path.join(self.cartella, 'misure.json'))   # se il programma viene chiuso, resta l'ultima copia intera
         return dati

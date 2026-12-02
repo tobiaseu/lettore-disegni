@@ -4,6 +4,7 @@
 #   ./simula.sh                        prova di 60 s con tutte le funzioni
 #   ./simula.sh --no-matrice --no-rec  togli delle funzioni (vedi README.md per l'elenco)
 #   ./simula.sh --confronta            8 prove di fila, togliendo una funzione alla volta
+#   ./simula.sh --limite               caso limite: carico sempre più pesante finché la RAM non finisce
 #   ./simula.sh --ram 512m --cpu 0.3   cambia i limiti del finto Pi
 #
 # Serve Docker Desktop oppure OrbStack, aperto. La prima volta prepara il finto Pi (qualche minuto).
@@ -16,6 +17,7 @@ CPU="0.6"       # i 4 core del Pi 4 insieme valgono circa 0,6 core di un Mac M1
 IMMAGINE="lettore-pi"
 PIATTAFORMA="${SIMULA_PIATTAFORMA:-linux/arm64}"
 CONFRONTA=0
+LIMITE=0
 ARGS=()
 
 while [ $# -gt 0 ]; do
@@ -24,6 +26,7 @@ while [ $# -gt 0 ]; do
     --cpu) CPU="$2"; shift 2 ;;
     --senza-limiti) RAM=""; CPU=""; shift ;;
     --confronta) CONFRONTA=1; shift ;;
+    --limite) LIMITE=1; shift ;;
     -h|--help) sed -n '2,10p' "$0"; echo; echo "Opzioni del lettore:"; sed -n '/^## Opzioni/,/^## /p' README.md; exit 0 ;;
     *) ARGS+=("$1"); shift ;;
   esac
@@ -90,15 +93,36 @@ prova() {   # prova NOME [opzioni del lettore...]
   fi
 }
 
-report() {   # report CARTELLA_USCITA CARTELLE...
+report() {   # report [--ultimo] CARTELLA_USCITA CARTELLE...
+  local ult=()
+  if [ "$1" = "--ultimo" ]; then ult=(--ultimo); shift; fi
   docker run --rm --platform "$PIATTAFORMA" --user "$(id -u):$(id -g)" \
     -v "$PWD/risultati:/opt/lettore-disegni/risultati" \
-    --entrypoint python3 "$IMMAGINE" -m lettore.report --uscita "$@"
+    --entrypoint python3 "$IMMAGINE" -m lettore.report "${ult[@]}" --uscita "$@"
 }
 
 apri() { if command -v open >/dev/null 2>&1; then open "$1"; fi; }
 
-if [ "$CONFRONTA" = "1" ]; then
+if [ "$LIMITE" = "1" ]; then
+  # gradini sempre più pesanti, tutti con il foglio tutto pieno; mi fermo al primo che fa chiudere il programma
+  P=(--durata 30 --sorgente pieno-a-pezzi)
+  NOMI=()
+  passo() {   # passo NOME opzioni...
+    local n="$1"; shift
+    prova "$n" "${P[@]}" "$@" "${ARGS[@]}"
+    local ok=$?
+    [ -f "risultati/$n/misure.json" ] && NOMI+=("risultati/$n")
+    return $ok
+  }
+  passo 1-foglio-pieno-720p \
+  && passo 2-cache-note-128-voci --cache-campioni --voci 128 \
+  && passo 3-camera-1080p --cache-campioni --voci 128 --risoluzione 1920x1080 \
+  && passo 4-camera-8MP-256-voci --cache-campioni --voci 256 --risoluzione 3280x2464 \
+  && passo 5-video-in-RAM-720p --cache-campioni --voci 256 --video-ram --durata 120
+  report --ultimo risultati/limite "${NOMI[@]}"
+  echo; verde "Report: raspberry/risultati/limite/report.html"
+  apri risultati/limite/report.html
+elif [ "$CONFRONTA" = "1" ]; then
   D=(--durata 30 --secondi-per-foto 15)
   prova tutto "${D[@]}" "${ARGS[@]}"
   prova senza-matrice "${D[@]}" --no-matrice "${ARGS[@]}"

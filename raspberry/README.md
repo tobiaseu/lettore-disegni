@@ -64,6 +64,24 @@ Ogni striscia è alta e diventa 3 note (sopra, in mezzo, sotto), come nella v7. 
 foglio" è spento: nella v7 una colonna colorata per più del 45% viene presa per una mano e non suona, quindi un foglio tutto
 pieno resterebbe muto. Se i bambini devono poter campire tutto il foglio, quella regola va cambiata.
 
+## Caso limite: fino a dove regge
+
+```
+bash simula.sh --limite
+```
+
+Prove a gradini, sempre con il foglio tutto pieno a pezzi, sempre più pesanti. Si ferma al primo gradino che fa finire la RAM:
+
+1. foglio pieno, camera 1280x720, 32 voci
+2. + tutte le note già trasposte tenute in RAM, 128 voci
+3. + camera 1920x1080
+4. + camera 8 MP (3280x2464, la camera ufficiale del Pi) e 256 voci
+5. + **video in RAM**: ogni foto della camera resta in memoria, come registrare il workshop senza comprimere
+   (2,7 MB a foto, 40 MB al secondo). Questo gradino serve apposta a riempire la RAM e vedere dopo quanto il Pi chiude il programma.
+
+Alla fine `risultati/limite/report.html` mostra la tabella dei gradini e il grafico della RAM dell'ultimo, che sale fino al limite.
+Le misure vengono salvate ogni 2 secondi, quindi il report c'è anche se il programma viene chiuso.
+
 ## Opzioni
 
 Si aggiungono dopo `./simula.sh`, anche più di una:
@@ -89,6 +107,8 @@ Si aggiungono dopo `./simula.sh`, anche più di una:
 | `--ram 512m` | finto Pi con meno RAM (normale 780m: 1 GB meno sistema e grafica) |
 | `--cpu 0.3` | finto Pi più lento (normale 0.6: i 4 core del Pi 4 valgono circa 0,6 core di un M1) |
 | `--senza-limiti` | toglie i limiti, per confrontare con il Mac pieno |
+| `--video-ram` | caso limite: tiene in RAM ogni foto della camera |
+| `--limite` | prove a gradini fino a riempire la RAM (vedi sopra) |
 | `--confronta` | 8 prove da 30 s di fila: tutto, senza matrice, senza REC, senza anteprima, camera 640x480, 5 letture al secondo, audio come prima, minimo. Alla fine una tabella in `risultati/confronto/report.html` |
 
 Esempi:

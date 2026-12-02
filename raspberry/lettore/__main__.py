@@ -13,6 +13,7 @@ def main(argv=None):
     threading.current_thread().name = 'camera e lettura'
     os.makedirs(cfg.risultati, exist_ok=True)
     mis = Misure(cfg.risultati)
+    mis.cfg = cfg
     # RAM all'avvio, un pezzo alla volta
     import numpy  # noqa: F401
     mis.passo_avvio('numpy (calcoli)')
@@ -44,6 +45,7 @@ def main(argv=None):
     t0 = time.monotonic()
     prev_nome = None
     suona = rec = False
+    video = []
     if cfg.anteprima:
         os.makedirs(os.path.join(cfg.risultati, 'anteprima'), exist_ok=True)
     try:
@@ -64,6 +66,10 @@ def main(argv=None):
             if frame is None:
                 continue
             mis.conta('foto')
+            if cfg.video_ram:   # caso limite: ogni foto resta in RAM (2,7 MB a 1280x720), come un video non compresso
+                with mis.tempo('video in RAM (caso limite)'):
+                    video.append(frame.copy())
+                mis.extra_parziale['video_mb'] = sum(f.nbytes for f in video) / 2 ** 20
             if cam.cambiata:   # foglio cambiato: si ricerca da capo
                 cam.cambiata = False
                 angoli_f = angoli_m = H = None
@@ -115,7 +121,7 @@ def main(argv=None):
              'caselle_matrice': int(lm.grid.sum()) if lm is not None else None,
              'cache_chitarra_mb': st.get('cache_chitarra_mb', 0), 'rec_mb': st.get('rec_mb'),
              'cache_campioni_mb': st.get('cache_campioni_mb', 0), 'campioni_mb': st.get('campioni_mb', 0),
-             'voci_max': st.get('voci_max', 0)}
+             'voci_max': st.get('voci_max', 0), 'video_mb': sum(f.nbytes for f in video) / 2 ** 20}
     mis.ferma()
     cam.chiudi()
     mis.salva(cfg, extra)

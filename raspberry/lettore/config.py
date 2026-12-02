@@ -33,6 +33,7 @@ class Config:
     strumenti: str = 'campioni'   # campioni = file wav/mp3 in campioni/ trasposti sulle note; sintesi = suoni calcolati
     campioni: str = 'campioni'    # cartella dei campioni
     cache_campioni: bool = False  # tiene in RAM ogni nota già trasposta (più RAM, meno CPU)
+    video_ram: bool = False       # caso limite: tiene in RAM ogni foto della camera, come un video non compresso
     mano: bool = True             # una colonna piena per più del 45% è 'una mano sopra il foglio' e non suona (come la v7)
     audio_processo: bool = True   # audio in un processo a parte (non viene fermato dalla lettura del foglio)
     risultati: str = 'risultati'
@@ -46,7 +47,7 @@ def leggi_argomenti(argv=None):
     p.add_argument('--bpm', type=int, default=c.bpm)
     p.add_argument('--risoluzione', default='%dx%d' % (c.larghezza, c.altezza), help='es. 1280x720 o 640x480')
     p.add_argument('--fps', type=float, default=c.fps)
-    for nome in ('matrice', 'rec', 'anteprima', 'led', 'chitarra_cache', 'audio_processo', 'cache_campioni', 'mano'):
+    for nome in ('matrice', 'rec', 'anteprima', 'led', 'chitarra_cache', 'audio_processo', 'cache_campioni', 'mano', 'video_ram'):
         p.add_argument('--' + nome.replace('_', '-'), dest=nome, action='store_true', default=getattr(c, nome))
         p.add_argument('--no-' + nome.replace('_', '-'), dest=nome, action='store_false')
     p.add_argument('--voci', type=int, default=c.voci)
@@ -62,6 +63,6 @@ def leggi_argomenti(argv=None):
     w, h = a.risoluzione.lower().split('x')
     cfg = Config(durata=a.durata, bpm=a.bpm, larghezza=int(w), altezza=int(h), fps=a.fps,
                  matrice=a.matrice, rec=a.rec, anteprima=a.anteprima, led=a.led, voci=a.voci,
-                 chitarra_cache=a.chitarra_cache, audio_processo=a.audio_processo, strumenti=a.strumenti, campioni=a.campioni, cache_campioni=a.cache_campioni, mano=a.mano, riserva=a.riserva, audio=a.audio, sorgente=a.sorgente,
+                 chitarra_cache=a.chitarra_cache, audio_processo=a.audio_processo, strumenti=a.strumenti, campioni=a.campioni, cache_campioni=a.cache_campioni, mano=a.mano, video_ram=a.video_ram, riserva=a.riserva, audio=a.audio, sorgente=a.sorgente,
                  secondi_per_foto=a.secondi_per_foto, risultati=a.risultati, nome=a.nome)
     return cfg
