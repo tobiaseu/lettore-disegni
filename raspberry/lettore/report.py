@@ -67,6 +67,8 @@ def testo(d):
     L.append(' Durata %.0f s · camera %dx%d a %.0f fps · %d bpm' % (d['durata_reale'], cfg['larghezza'], cfg['altezza'], cfg['fps'], cfg['bpm']))
     L.append(' Funzioni: matrice %s · REC %s · anteprima %s · LED %s · voci max %d · cache chitarra %s' % (
         on(cfg['matrice']), on(cfg['rec']), on(cfg['anteprima']), on(cfg['led']), cfg['voci'], on(cfg['chitarra_cache'])))
+    L.append(' Suoni: %s · foto da "%s" · controllo mano %s' % ('campioni (file in %s/)' % cfg.get('campioni', 'campioni') if cfg.get('strumenti') == 'campioni' else 'sintesi',
+                                                         cfg.get('sorgente'), 'acceso' if cfg.get('mano', True) else 'spento'))
     L.append(' Audio: %s · riserva %d blocchi (%.0f ms)' % ('processo a parte' if cfg.get('audio_processo') else 'thread nello stesso programma',
                                                       cfg.get('riserva', 4), cfg.get('riserva', 4) * cfg['blocco'] / cfg['sample_rate'] * 1000))
     if r['limite']:
@@ -85,7 +87,11 @@ def testo(d):
         L.append('   %-32s +%5.1f MB  (totale %5.0f MB)' % (nome, (b - prima) / MB if prima else b / MB, b / MB))
         prima = b
     ex = d['extra']
-    L.append('   %-32s  %5.1f MB' % ('suoni di chitarra in cache', ex.get('cache_chitarra_mb', 0)))
+    if cfg.get('strumenti') == 'campioni':
+        L.append('   %-32s  %5.1f MB' % ('campioni caricati (5 strumenti)', ex.get('campioni_mb', 0)))
+        L.append('   %-32s  %5.1f MB' % ('note già trasposte in cache', ex.get('cache_campioni_mb', 0)))
+    else:
+        L.append('   %-32s  %5.1f MB' % ('suoni di chitarra in cache', ex.get('cache_chitarra_mb', 0)))
     if ex.get('rec_mb') is not None:
         L.append('   %-32s  %5.1f MB  (cresce di ~5,5 MB al minuto)' % ('registrazione REC in RAM', ex['rec_mb']))
     L.append('')
@@ -96,6 +102,7 @@ def testo(d):
             L.append('     thread %-24s %5.0f%%' % (k, v))
     L.append('   Foto al secondo ................... %5.1f' % r['foto_s'])
     L.append('   Letture del foglio al secondo ..... %5.1f' % r['letture_s'])
+    L.append('   Note insieme (massimo visto) ...... %5d  (limite %d)' % (ex.get('voci_max', 0), cfg['voci']))
     L.append('   Buchi nel suono ................... %5d  (ritardo max %.0f ms)' % (r['buchi'], ex.get('ritardo_max_ms', 0)))
     L.append('   >> %s' % cpu[1].upper())
     L.append('')

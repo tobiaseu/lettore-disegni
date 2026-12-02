@@ -22,21 +22,25 @@ def nota_midi(inst, y):
 
 
 class Voce:
-    __slots__ = ('inst', 'f', 'fase', 'pos', 'dur', 'buf', 'amp')
+    __slots__ = ('inst', 'f', 'fase', 'pos', 'dur', 'buf', 'amp', 'rate')
 
-    def __init__(self, inst, m, dur_campioni, buf=None):
+    def __init__(self, inst, m, dur_campioni, buf=None, rate=None):
         self.inst, self.f, self.fase, self.pos, self.dur, self.buf = inst, mtof(m), 0.0, 0, dur_campioni, buf
         self.amp = 0.18
+        self.rate = rate   # campione suonato più veloce o più lento (None = così com'è)
 
 
 class Sintetizzatore:
     # armoniche (ampiezze) per strumento: flauto, violino, piano, chitarra (Karplus-Strong), basso
     ARM = {0: [1, .25, .08], 1: [1, .5, .33, .25, .2, .16, .14, .12], 2: [1, .45, .25, .12], 4: [1, .5, .33, .25, .2, .16]}
 
-    def __init__(self, sr, max_voci, cache_chitarra=True):
+    def __init__(self, sr, max_voci, cache_chitarra=True, campioni=None, cache_campioni=False):
         self.sr, self.max_voci, self.cache_on = sr, max_voci, cache_chitarra
         self.voci = []
         self.cache = {}
+        self.campioni = campioni          # {strumento: (campione, nota radice)} oppure None = sintesi
+        self.cache_campioni = cache_campioni
+        self.cache_note = {}              # (strumento, nota) -> campione già trasposto
         self.rng = np.random.default_rng(1)
         self.batterie = self._batterie()
 
@@ -68,13 +72,33 @@ class Sintetizzatore:
             self.cache[m] = d
         return d
 
+    def _trasposto(self, inst, m):
+        """Campione già trasposto sulla nota (tenuto in RAM): più RAM, meno CPU."""
+        k = (inst, m)
+        if k not in self.cache_note:
+            buf, rad = self.campioni[inst]
+            rate = 2 ** ((m - rad) / 12)
+            idx = np.arange(0, len(buf) - 1, rate)
+            self.cache_note[k] = np.interp(idx, np.arange(len(buf)), buf).astype(np.float32)
+        return self.cache_note[k]
+
     def nota(self, inst, m, dur_s):
         if len(self.voci) >= self.max_voci:     # al massimo N voci: tolgo la più vecchia
             self.voci.pop(0)
+        if self.campioni is not None:
+            if self.cache_campioni:
+                v = Voce(inst, m, int(dur_s * self.sr), self._trasposto(inst, m), rate=1.0)
+            else:
+                buf, rad = self.campioni[inst]
+                v = Voce(inst, m, int(dur_s * self.sr), buf, rate=2 ** ((m - rad) / 12))
+            self.voci.append(v)
+            return
         buf = self._ks(m) if inst == 3 else None
         self.voci.append(Voce(inst, m, int(dur_s * self.sr), buf))
 
     def batteria(self, i):
+        if len(self.voci) >= self.max_voci:     # anche le percussioni contano nel limite di voci
+            self.voci.pop(0)
         v = Voce(-1, 60, len(self.batterie[i]), self.batterie[i])
         v.amp = .5
         self.voci.append(v)
@@ -83,7 +107,25 @@ class Sintetizzatore:
         out = np.zeros(n, np.float32)
         t = np.arange(n, dtype=np.float32)
         vive = []
+        rel = int(.12 * self.sr)
         for v in self.voci:
+            if v.rate is not None:                     # campione dello strumento, trasposto sulla nota
+                L = v.buf.size - 1
+                pos_out = v.pos + t                    # campioni d'uscita dall'inizio della nota
+                idx = pos_out * v.rate
+                if v.dur * v.rate > L:                 # nota più lunga del campione: lo ripeto
+                    idx = np.mod(idx, L)
+                else:
+                    idx = np.minimum(idx, L - 1)
+                i0 = idx.astype(np.int32)
+                fr = idx - i0
+                seg = v.buf[i0] * (1 - fr) + v.buf[i0 + 1] * fr
+                env = np.minimum(1, pos_out / (.005 * self.sr)) * np.clip(1 - (pos_out - v.dur) / rel, 0, 1)
+                out += seg * env * v.amp
+                v.pos += n
+                if v.pos < v.dur + rel and (v.dur * v.rate > L or v.pos * v.rate < L):
+                    vive.append(v)
+                continue
             if v.buf is not None:                      # campione (chitarra, batteria)
                 seg = v.buf[v.pos:v.pos + n]
                 out[:seg.size] += seg * v.amp
@@ -141,7 +183,12 @@ class Motore:
     def __init__(self, cfg, lettore_foglio, lettore_matrice, misure):
         self.cfg, self.lf, self.lm, self.mis = cfg, lettore_foglio, lettore_matrice, misure
         self.sr, self.blocco = cfg.sample_rate, cfg.blocco
-        self.synth = Sintetizzatore(self.sr, cfg.voci, cfg.chitarra_cache)
+        camp = None
+        if cfg.strumenti == 'campioni':
+            from .campioni import carica
+            camp = carica(cfg.campioni, self.sr)
+        self.synth = Sintetizzatore(self.sr, cfg.voci, cfg.chitarra_cache, camp, cfg.cache_campioni)
+        self.voci_max_viste = 0
         self.led = BarraLED() if cfg.led else None
         self.suona = False
         self.rec = False
@@ -190,6 +237,7 @@ class Motore:
                     self.prossima_col = (self.prossima_col + 1) % COLS
                     self.t_col += self.col_dur() * self.sr
                 y = self.synth.render(n)
+                self.voci_max_viste = max(self.voci_max_viste, len(self.synth.voci))
             else:
                 y = np.zeros(n, np.float32)
             self.campione += n
@@ -317,7 +365,10 @@ def _processo_audio(cfg, note_raw, griglia_raw, ctrl):
         m.suona, m.rec = bool(ctrl[C_SUONA]), bool(ctrl[C_REC])
         time.sleep(0.02)
     stats = {'buchi': m.buchi, 'ritardo_max_ms': m.ritardo_max * 1000,
-             'cache_chitarra_mb': sum(b.nbytes for b in m.synth.cache.values()) / 2 ** 20}
+             'cache_chitarra_mb': sum(b.nbytes for b in m.synth.cache.values()) / 2 ** 20,
+             'cache_campioni_mb': sum(b.nbytes for b in m.synth.cache_note.values()) / 2 ** 20,
+             'campioni_mb': sum(b.nbytes for b, _ in (m.synth.campioni or {}).values()) / 2 ** 20,
+             'voci_max': m.voci_max_viste}
     if cfg.rec:
         t = time.perf_counter()
         stats['rec_mb'] = m.salva_rec(os.path.join(cfg.risultati, 'registrazione-REC.wav')) / 2 ** 20
@@ -389,7 +440,10 @@ class AudioThread(Motore):
 
     def ferma(self):
         stats = {'buchi': self.buchi, 'ritardo_max_ms': self.ritardo_max * 1000,
-                 'cache_chitarra_mb': sum(b.nbytes for b in self.synth.cache.values()) / 2 ** 20}
+                 'cache_chitarra_mb': sum(b.nbytes for b in self.synth.cache.values()) / 2 ** 20,
+             'cache_campioni_mb': sum(b.nbytes for b in self.synth.cache_note.values()) / 2 ** 20,
+             'campioni_mb': sum(b.nbytes for b, _ in (self.synth.campioni or {}).values()) / 2 ** 20,
+             'voci_max': self.voci_max_viste}
         if self.cfg.rec:
             with self.mis.tempo('REC · salva il file'):
                 stats['rec_mb'] = self.salva_rec(os.path.join(self.cfg.risultati, 'registrazione-REC.wav')) / 2 ** 20

@@ -6,6 +6,10 @@ ENV DEBIAN_FRONTEND=noninteractive PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 RUN apt-get update \
  && apt-get install -y --no-install-recommends python3 python3-numpy python3-opencv python3-psutil procps \
  && rm -rf /var/lib/apt/lists/*
+# per leggere i campioni mp3/flac/ogg (i .wav li legge Python da solo). Riga a parte: non rifà quella sopra.
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends python3-soundfile \
+ && rm -rf /var/lib/apt/lists/*
 
 # come sul Pi: un utente normale, il programma nella sua cartella
 RUN useradd -m pi && mkdir -p /opt/lettore-disegni && chmod 755 /opt/lettore-disegni

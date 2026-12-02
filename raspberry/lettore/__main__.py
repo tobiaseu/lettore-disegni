@@ -22,7 +22,9 @@ def main(argv=None):
     from . import camera, foglio, suono
     mis.passo_avvio('codice del lettore')
     cam = camera.apri(cfg)
-    lf = foglio.LettoreFoglio()
+    if cfg.sorgente.startswith('pieno'):
+        cfg.mano = False   # un foglio tutto pieno sembrerebbe 'una mano sopra il foglio' e resterebbe muto
+    lf = foglio.LettoreFoglio(cfg.mano)
     lm = foglio.LettoreMatrice() if cfg.matrice else None
     mis.passo_avvio('camera')
     if cfg.audio_processo:
@@ -111,7 +113,9 @@ def main(argv=None):
              'blocco_ms': cfg.blocco / cfg.sample_rate * 1000, 'riserva_ms': cfg.riserva * cfg.blocco / cfg.sample_rate * 1000,
              'note_lette': sum(len(x) for x in lf.committed),
              'caselle_matrice': int(lm.grid.sum()) if lm is not None else None,
-             'cache_chitarra_mb': st.get('cache_chitarra_mb', 0), 'rec_mb': st.get('rec_mb')}
+             'cache_chitarra_mb': st.get('cache_chitarra_mb', 0), 'rec_mb': st.get('rec_mb'),
+             'cache_campioni_mb': st.get('cache_campioni_mb', 0), 'campioni_mb': st.get('campioni_mb', 0),
+             'voci_max': st.get('voci_max', 0)}
     mis.ferma()
     cam.chiudi()
     mis.salva(cfg, extra)

@@ -108,7 +108,27 @@ class CameraPi:
             self.cap.release()
 
 
+class FotoFissa:
+    """Sempre la stessa foto (un foglio finto per le prove di carico)."""
+
+    def __init__(self, img, fps, nome):
+        self.img, self.fps, self.nome = img, fps, nome
+        self.cambiata = True
+        self.ultimo = 0
+
+    attendi = FintaCamera.attendi
+
+    def leggi(self):
+        return np.copy(self.img)
+
+    def chiudi(self):
+        pass
+
+
 def apri(cfg):
+    if cfg.sorgente in ('pieno', 'pieno-a-pezzi'):
+        from .finto import foto
+        return FotoFissa(foto(cfg.sorgente, cfg.larghezza, cfg.altezza), cfg.fps, 'foglio ' + cfg.sorgente)
     if cfg.sorgente == 'camera':
         return CameraPi(cfg.larghezza, cfg.altezza, cfg.fps)
     return FintaCamera(cfg.sorgente, cfg.larghezza, cfg.altezza, cfg.fps, cfg.secondi_per_foto)

@@ -43,6 +43,27 @@ Dopo 60 secondi stampa il report e apre `risultati/prova/report.html` nel browse
 
 Se il programma supera la RAM, il finto Pi lo chiude e lo script scrive **NON CI STA** (sul Pi succederebbe lo stesso).
 
+## Suoni a campioni
+
+Ogni strumento è un file audio nella cartella `campioni/`, suonato più veloce o più lento per fare le note (come un campionatore):
+`flauto`, `violino`, `piano`, `chitarra`, `basso`, in `.wav` o `.mp3`. Il file deve suonare il Do centrale (C4); se suona
+un'altra nota, scrivila nel nome: `piano_48.wav` = C3. Se un file manca, alla prima prova ne viene creato uno di prova
+(si può ascoltare e poi sostituire). Con `--strumenti sintesi` si torna ai suoni calcolati.
+
+## Prova di carico: foglio tutto pieno
+
+Un foglio finto, come fotografato dalla camera, con **5 strisce lunghe tutto il foglio** (verde, giallo, blu, rosso, nero:
+5 strumenti diversi), senza bianco tra le strisce, e la matrice con tutte le 64 caselle piene:
+
+```
+bash simula.sh --sorgente pieno            # le 5 strisce intere: 15 note tenute per tutto il foglio
+bash simula.sh --sorgente pieno-a-pezzi    # le strisce spezzate: 15 note che ripartono a ogni battito (il caso più pesante)
+```
+
+Ogni striscia è alta e diventa 3 note (sopra, in mezzo, sotto), come nella v7. Con questo foglio il controllo "mano sopra il
+foglio" è spento: nella v7 una colonna colorata per più del 45% viene presa per una mano e non suona, quindi un foglio tutto
+pieno resterebbe muto. Se i bambini devono poter campire tutto il foglio, quella regola va cambiata.
+
 ## Opzioni
 
 Si aggiungono dopo `./simula.sh`, anche più di una:
@@ -56,7 +77,11 @@ Si aggiungono dopo `./simula.sh`, anche più di una:
 | `--no-chitarra-cache` | i suoni di chitarra si ricalcolano ogni volta invece di tenerli in RAM |
 | `--risoluzione 640x480` | camera a risoluzione più bassa (normale 1280x720) |
 | `--fps 10` | meno foto al secondo dalla camera (normale 15) |
-| `--voci 12` | meno note insieme (normale 32) |
+| `--voci 12` | meno note insieme (normale 32, percussioni comprese) |
+| `--sorgente pieno` / `pieno-a-pezzi` | foglio finto tutto pieno di colore (vedi sopra) |
+| `--strumenti sintesi` | suoni calcolati invece dei campioni |
+| `--cache-campioni` | tiene in RAM ogni nota già trasposta: più RAM, meno CPU |
+| `--no-mano` | spegne il controllo "mano sopra il foglio" |
 | `--riserva 4` | riserva audio in blocchi da 10,7 ms (normale 8 = 85 ms): più alta = meno scatti, suono un po' più in ritardo |
 | `--no-audio-processo` | l'audio torna un thread dello stesso programma (come la prima versione): la lettura del foglio lo può bloccare |
 | `--bpm 120` | velocità (normale 90) |
@@ -105,6 +130,7 @@ Accetta le stesse opzioni (`--no-rec`, `--risoluzione 640x480`, ...). Alla fine 
 - `lettore/`: il programma in Python
   - `camera.py` finta camera (foto e video di `prove/`) e camera vera (picamera2 o webcam USB)
   - `foglio.py` ricerca di foglio e matrice, lettura di note e colori, lettura della matrice, anteprima
+  - `campioni.py` carica i campioni wav/mp3, `finto.py` disegna i fogli finti pieni
   - `suono.py` linea del tempo, sintetizzatore, REC, barra LED; l'audio gira in un processo a parte (in Python due thread non lavorano mai davvero insieme, quindi la lettura del foglio faceva scattare il suono)
   - `misura.py` misure di RAM e CPU, `report.py` report testo e HTML
 - `prove/`: foto di prova del prototipo in cartone (30 Nov e 25 Nov 2026)

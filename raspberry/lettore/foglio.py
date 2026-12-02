@@ -113,14 +113,15 @@ def omografia_foglio(angoli):
 
 
 class LettoreFoglio:
-    def __init__(self):
+    def __init__(self, mano=True):
+        self.controllo_mano = mano
         self.pending = [{'sig': None, 'n': 0, 'notes': []} for _ in range(COLS)]
         self.committed = [[] for _ in range(COLS)]
         self.mano = False
         self.ultima = None
 
     def reset(self):
-        self.__init__()
+        self.__init__(self.controllo_mano)
 
     def leggi(self, frame, H):
         g = cv2.warpPerspective(frame, H, (SUB_W, SUB_H), flags=cv2.INTER_LINEAR)
@@ -166,7 +167,7 @@ class LettoreFoglio:
         for c in range(COLS):
             col = cell[:, c]
             inked = (col >= 0).sum()
-            if inked > ROWS * .45:                   # probabilmente una mano sopra il foglio
+            if self.controllo_mano and inked > ROWS * .45:   # probabilmente una mano sopra il foglio
                 self.pending[c]['n'] = 0
                 mani += 1
                 continue

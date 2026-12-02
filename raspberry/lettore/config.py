@@ -30,6 +30,10 @@ class Config:
     sample_rate: int = 48000
     blocco: int = 512             # campioni audio per blocco (10,7 ms a 48 kHz)
     riserva: int = 8              # blocchi audio di riserva (8 = 85 ms): più alto = meno scatti, suono un po' più in ritardo
+    strumenti: str = 'campioni'   # campioni = file wav/mp3 in campioni/ trasposti sulle note; sintesi = suoni calcolati
+    campioni: str = 'campioni'    # cartella dei campioni
+    cache_campioni: bool = False  # tiene in RAM ogni nota già trasposta (più RAM, meno CPU)
+    mano: bool = True             # una colonna piena per più del 45% è 'una mano sopra il foglio' e non suona (come la v7)
     audio_processo: bool = True   # audio in un processo a parte (non viene fermato dalla lettura del foglio)
     risultati: str = 'risultati'
     nome: str = 'prova'
@@ -42,11 +46,13 @@ def leggi_argomenti(argv=None):
     p.add_argument('--bpm', type=int, default=c.bpm)
     p.add_argument('--risoluzione', default='%dx%d' % (c.larghezza, c.altezza), help='es. 1280x720 o 640x480')
     p.add_argument('--fps', type=float, default=c.fps)
-    for nome in ('matrice', 'rec', 'anteprima', 'led', 'chitarra_cache', 'audio_processo'):
+    for nome in ('matrice', 'rec', 'anteprima', 'led', 'chitarra_cache', 'audio_processo', 'cache_campioni', 'mano'):
         p.add_argument('--' + nome.replace('_', '-'), dest=nome, action='store_true', default=getattr(c, nome))
         p.add_argument('--no-' + nome.replace('_', '-'), dest=nome, action='store_false')
     p.add_argument('--voci', type=int, default=c.voci)
     p.add_argument('--riserva', type=int, default=c.riserva)
+    p.add_argument('--strumenti', choices=['campioni', 'sintesi'], default=c.strumenti)
+    p.add_argument('--campioni', default=c.campioni)
     p.add_argument('--audio', choices=['file', 'casse'], default=c.audio)
     p.add_argument('--sorgente', default=c.sorgente)
     p.add_argument('--secondi-per-foto', dest='secondi_per_foto', type=float, default=c.secondi_per_foto)
@@ -56,6 +62,6 @@ def leggi_argomenti(argv=None):
     w, h = a.risoluzione.lower().split('x')
     cfg = Config(durata=a.durata, bpm=a.bpm, larghezza=int(w), altezza=int(h), fps=a.fps,
                  matrice=a.matrice, rec=a.rec, anteprima=a.anteprima, led=a.led, voci=a.voci,
-                 chitarra_cache=a.chitarra_cache, audio_processo=a.audio_processo, riserva=a.riserva, audio=a.audio, sorgente=a.sorgente,
+                 chitarra_cache=a.chitarra_cache, audio_processo=a.audio_processo, strumenti=a.strumenti, campioni=a.campioni, cache_campioni=a.cache_campioni, mano=a.mano, riserva=a.riserva, audio=a.audio, sorgente=a.sorgente,
                  secondi_per_foto=a.secondi_per_foto, risultati=a.risultati, nome=a.nome)
     return cfg

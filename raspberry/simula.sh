@@ -55,7 +55,7 @@ if [ -z "${SIMULA_NO_BUILD:-}" ] && ! docker build --platform "$PIATTAFORMA" -q 
   rosso "Non sono riuscito a preparare il finto Pi. Riprova con: docker build --platform linux/arm64 -t $IMMAGINE ."
   exit 1
 fi
-mkdir -p risultati
+mkdir -p risultati campioni
 
 # ---- 3. Una prova
 prova() {   # prova NOME [opzioni del lettore...]
@@ -73,6 +73,7 @@ prova() {   # prova NOME [opzioni del lettore...]
   docker run --name lettore-pi-prova --platform "$PIATTAFORMA" "${limiti[@]}" \
     --user "$(id -u):$(id -g)" \
     -v "$PWD/prove:/opt/lettore-disegni/prove:ro" \
+    -v "$PWD/campioni:/opt/lettore-disegni/campioni" \
     -v "$PWD/risultati:/opt/lettore-disegni/risultati" \
     "$IMMAGINE" --risultati "$out" --nome "$nome" "$@"
   local codice=$?
