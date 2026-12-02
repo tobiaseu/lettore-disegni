@@ -14,6 +14,7 @@ def main(argv=None):
     os.makedirs(cfg.risultati, exist_ok=True)
     mis = Misure(cfg.risultati)
     mis.cfg = cfg
+    mis.extra_parziale = {'blocco_ms': cfg.blocco / cfg.sample_rate * 1000, 'riserva_ms': cfg.riserva * cfg.blocco / cfg.sample_rate * 1000}
     # RAM all'avvio, un pezzo alla volta
     import numpy  # noqa: F401
     mis.passo_avvio('numpy (calcoli)')

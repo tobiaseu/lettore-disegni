@@ -121,7 +121,10 @@ def testo(d):
         L.append('   %-30s %6d %6.1f ms %6.1f %7.1f   %5.1f%%' % (k[:30], v['volte'], v['media_ms'], v['p95_ms'], v['max_ms'], v['totale_s'] / dur * 100))
     L.append('   (l\'audio ha %.1f ms per ogni blocco e %.0f ms di riserva: se resta fermo più della riserva, il suono scatta)' % (ex.get('blocco_ms', 0), ex.get('riserva_ms', 43)))
     L.append('')
-    L.append(' Letto alla fine: %d note sul foglio, %s caselle della matrice' % (ex.get('note_lette', 0), ex.get('caselle_matrice')))
+    if ex.get('parziale'):
+        L.append(' Prova interrotta: i dati dell\'audio (note insieme, buchi) arrivano solo a fine prova e qui mancano.')
+    else:
+        L.append(' Letto alla fine: %d note sul foglio, %s caselle della matrice' % (ex.get('note_lette', 0), ex.get('caselle_matrice')))
     L.append('=' * 66)
     return '\n'.join(L), r, ram, cpu
 
