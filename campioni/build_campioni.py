@@ -13,7 +13,7 @@ import numpy as np
 
 SR = 44100
 INST = {  # strumento: (nota più bassa MIDI, nota più alta MIDI, sustain in loop?)
-    "flute": ("Flute", 72, 108, True), "violin": ("Violin", 60, 96, True),
+    "flute": ("Flute", 60, 96, True), "violin": ("Violin", 60, 96, True),
     "piano": ("Piano", 48, 84, False), "guitar": ("Guitar", 48, 84, False), "bass": ("Bass", 36, 72, True)}
 IT = ["Do", "Do#", "Re", "Re#", "Mi", "Fa", "Fa#", "Sol", "Sol#", "La", "La#", "Si"]
 def nname(m): return f"{IT[m % 12]}{m // 12 - 1}"
