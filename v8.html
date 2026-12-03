@@ -600,6 +600,7 @@ footer{padding:4px 22px 26px;color:var(--muted);font-size:12.5px}
 <script src="board.js"></script>
 <script src="layout-v2.js"></script>
 <script src="layout-v4.js"></script>
+<script src="demo-foglio.js"></script>
 <script src="sound-v8.js"></script>
 <script>
 (function () {
@@ -780,8 +781,11 @@ function loadDemoV1() {
   im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
 }
 
+var grabbed = null;
 function grab() {
   var src, w, h;
+  /* v8: una foto ferma non cambia: la leggo una volta sola invece di ridisegnarla e rileggere milioni di pixel a ogni giro (era il lag principale) */
+  if (source == 'image' && stillImage && grabbed === stillImage && img && frame.width) return true;
   if (source == 'cam' && video.readyState >= 2) { src = video; w = video.videoWidth; h = video.videoHeight; }
   else if (source == 'image' && stillImage) { src = stillImage; w = stillImage.naturalWidth || stillImage.width; h = stillImage.naturalHeight || stillImage.height; }
   else return false;
@@ -789,6 +793,7 @@ function grab() {
   if (frame.width != w || frame.height != h) { frame.width = w; frame.height = h; }
   fctx.drawImage(src, 0, 0, w, h);
   img = fctx.getImageData(0, 0, w, h);
+  grabbed = source == 'image' ? stillImage : null;
   return true;
 }
 
@@ -2874,13 +2879,13 @@ function devKnobTxt(key) {
 function devStatic() {
   var s = '', M = L.matrix, Sh = L.sheet, MC = L.matrixCard, B = DV.body, i, j;
   var lab = { c: '#4a463e', w: 800, ls: .3 };
-  function disc(x, y, r) { return '<circle cx="' + x + '" cy="' + y + '" r="' + r + '" fill="#141414" filter="url(#twSh2)"/>'; }
+  function disc(x, y, r) { return '<circle cx="' + x + '" cy="' + r2(y + 1.2) + '" r="' + r + '" fill="rgba(60,50,35,.22)"/><circle cx="' + x + '" cy="' + y + '" r="' + r + '" fill="#141414"/>'; }
   function panel(r) { return '<rect x="' + r.x + '" y="' + r.y + '" width="' + r.w + '" height="' + r.h + '" rx="9" fill="#e2e0d9" stroke="#cdc9bd" stroke-width=".6"/>'; }
   function corners(r, len, w) { var o = ''; [[r.x, r.y, 1, 1], [r.x + r.w, r.y, -1, 1], [r.x, r.y + r.h, 1, -1], [r.x + r.w, r.y + r.h, -1, -1]].forEach(function (c) {
     o += '<path d="M' + r2(c[0] - 1.5 * c[2]) + ' ' + r2(c[1] + len * c[3]) + 'V' + r2(c[1] - 1.5 * c[3]) + 'H' + r2(c[0] + len * c[2]) + '" fill="none" stroke="#161616" stroke-width="' + w + '" stroke-linejoin="miter"/>'; }); return o; }
   /* corpo e camera */
   s += '<rect x="173" y="-6" width="30" height="16" rx="5" fill="#2b2b2e"/><circle cx="188" cy="0" r="4.4" fill="#0e0e10" stroke="#6d6d73" stroke-width=".8"/><circle cx="188" cy="0" r="1.5" fill="#3d5a80"/>';
-  s += '<g filter="url(#twSh)"><rect x="' + B.x + '" y="' + B.y + '" width="' + B.w + '" height="' + B.h + '" rx="20" fill="#efeee9"/></g><rect x="' + B.x + '" y="' + B.y + '" width="' + B.w + '" height="' + B.h + '" rx="20" fill="none" stroke="#c9c5ba" stroke-width="1"/>';
+  s += '<rect x="' + B.x + '" y="' + (B.y + 3) + '" width="' + B.w + '" height="' + B.h + '" rx="20" fill="rgba(60,50,35,.2)"/><rect x="' + B.x + '" y="' + B.y + '" width="' + B.w + '" height="' + B.h + '" rx="20" fill="#efeee9"/><rect x="' + B.x + '" y="' + B.y + '" width="' + B.w + '" height="' + B.h + '" rx="20" fill="none" stroke="#c9c5ba" stroke-width="1"/>';
   /* altoparlanti */
   [12, 365].forEach(function (cx) {
     s += '<circle cx="' + cx + '" cy="77" r="17.5" fill="#3a3a3e"/>';
@@ -2891,13 +2896,13 @@ function devStatic() {
   /* pannelli */
   s += panel(DV.colL) + panel(DV.colR) + panel(DV.bar);
   /* matrice di carta in alto */
-  s += '<g filter="url(#twSh2)"><rect x="' + MC.x + '" y="' + MC.y + '" width="' + MC.w + '" height="' + MC.h + '" fill="' + PAPER + '"/></g>';
+  s += '<rect x="' + MC.x + '" y="' + (MC.y + 1.4) + '" width="' + MC.w + '" height="' + MC.h + '" fill="rgba(60,50,35,.2)"/><rect x="' + MC.x + '" y="' + MC.y + '" width="' + MC.w + '" height="' + MC.h + '" fill="' + PAPER + '"/>';
   var cw = M.w / 16, rh = M.h / 4, sc = M.h / TPL.h;
   for (j = 4; j < 16; j += 4) s += '<line x1="' + r2(M.x + j * cw) + '" x2="' + r2(M.x + j * cw) + '" y1="' + r2(M.y + 2.5 * sc) + '" y2="' + r2(M.y + M.h - 2.5 * sc) + '" stroke="#222" stroke-width=".35"/>';
   for (i = 0; i < 4; i++) for (j = 0; j < 16; j++) s += tplShapeSvg(L.drums[i].shape, M.colX(j), M.rowY(i), sc, 'none', '#8a8a8a', .25, '.9 .7');
   s += corners(MC, 11, 3);
   /* foglio A4 */
-  s += '<g filter="url(#twSh2)"><rect x="' + Sh.x + '" y="' + Sh.y + '" width="' + Sh.w + '" height="' + Sh.h + '" fill="' + PAPER + '"/></g>' + corners(Sh, 16, 3.4);
+  s += '<rect x="' + Sh.x + '" y="' + (Sh.y + 1.4) + '" width="' + Sh.w + '" height="' + Sh.h + '" fill="rgba(60,50,35,.2)"/><rect x="' + Sh.x + '" y="' + Sh.y + '" width="' + Sh.w + '" height="' + Sh.h + '" fill="' + PAPER + '"/>' + corners(Sh, 16, 3.4);
   /* pulsanti neri */
   var pl = DV.play, rc = DV.rec, rs = DV.restart;
   s += disc(pl.x, pl.y, pl.r) + '<path d="M' + r2(pl.x - 10) + ' ' + r2(pl.y - 7) + 'l9 7l-9 7z" fill="#fff"/><rect x="' + r2(pl.x + 2) + '" y="' + r2(pl.y - 7) + '" width="3" height="14" fill="#fff"/><rect x="' + r2(pl.x + 7) + '" y="' + r2(pl.y - 7) + '" width="3" height="14" fill="#fff"/>';
@@ -2912,7 +2917,7 @@ function devStatic() {
 function devKnobSvg(k, key, labelY, showVal) {
   var a = -135 + devKnobT(key) * 270, o = '', e;
   [-135, 135].forEach(function (b) { var p1 = BOARD.polar(k.x, k.y, k.r + 2, b), p2 = BOARD.polar(k.x, k.y, k.r + 4.2, b); o += '<line x1="' + r2(p1[0]) + '" y1="' + r2(p1[1]) + '" x2="' + r2(p2[0]) + '" y2="' + r2(p2[1]) + '" stroke="#8a857a" stroke-width=".9" stroke-linecap="round"/>'; });
-  o += '<g transform="rotate(' + r2(a) + ' ' + k.x + ' ' + k.y + ')"><circle cx="' + k.x + '" cy="' + k.y + '" r="' + k.r + '" fill="#141414" filter="url(#twSh2)"/><line x1="' + k.x + '" y1="' + r2(k.y - k.r * .25) + '" x2="' + k.x + '" y2="' + r2(k.y - k.r * .8) + '" stroke="#fff" stroke-width="1.9" stroke-linecap="round"/></g>';
+  o += '<g transform="rotate(' + r2(a) + ' ' + k.x + ' ' + k.y + ')"><circle cx="' + k.x + '" cy="' + k.y + '" r="' + k.r + '" fill="#141414"/><line x1="' + k.x + '" y1="' + r2(k.y - k.r * .25) + '" x2="' + k.x + '" y2="' + r2(k.y - k.r * .8) + '" stroke="#fff" stroke-width="1.9" stroke-linecap="round"/></g>';
   o += txt(k.x, labelY == null ? k.y + k.r + 8 : labelY, k.name, 5, { c: '#4a463e', w: 800, ls: .3 });
   if (showVal !== false) o += txt(k.x, k.y + k.r + 14.5, devKnobTxt(key), 4.8, { c: '#6b665b', w: 700 });
   return o;
@@ -2921,7 +2926,7 @@ function devDynamic(st) {
   var s = '<g>' + (st.ink || '') + '</g><g>' + (st.tokens || '') + '</g>', pl = DV.play, rc = DV.rec;
   DV.colors.forEach(function (m) {
     if (S.muteC[m.i]) s += '<circle cx="' + m.x + '" cy="' + m.y + '" r="' + m.r + '" fill="#fff" stroke="#b9ad97" stroke-width=".7"/>' + speaker(m.x, m.y, 1.5, '#8c8475');
-    else s += '<circle cx="' + m.x + '" cy="' + m.y + '" r="' + m.r + '" fill="' + L.instruments[m.i].color + '" stroke="#fff" stroke-width=".8" filter="url(#twSh2)"/>';
+    else s += '<circle cx="' + m.x + '" cy="' + m.y + '" r="' + m.r + '" fill="' + L.instruments[m.i].color + '" stroke="#fff" stroke-width=".8"/>';
   });
   DV.perc.forEach(function (m) {
     var mu = S.muteD[m.i];
@@ -3008,7 +3013,8 @@ function bindTwin() {
     var p = svgPt(e), M = L.matrix, j = Math.floor((p.x - M.x) / (M.w / 16)), i = Math.floor((p.y - M.y) / (M.h / 4));
     if (i < 0 || i > 3 || j < 0 || j > 15) return;
     grid[i][j] = !grid[i][j];
-    if (source && !S.freeze && (S.mode == 'board' ? H : strip)) toast('La camera rilegge la matrice: per scriverla da qui attiva "Congela la lettura"');
+    if (!S.patOverride) { S.patOverride = true; toast('Matrice modificata a mano: resta com\'è anche se la camera rilegge. Per tornare alla lettura premi "Solo matrice"'); }
+    else logEvent('matrice: ' + L.drums[i].name.toLowerCase() + ' passo ' + (j + 1) + (grid[i][j] ? ' acceso' : ' spento'));
   });
 }
 
@@ -3017,7 +3023,7 @@ function bindTwin() {
 var DEMOS = [
   { name: 'Base', info: 'tutti gli strumenti insieme' },
   { name: 'Note lunghe', info: 'basso, violino e flauto lunghi: prova i Sustain e i loop' },
-  { name: 'Scale', info: 'punti staccati su tutta l\'estensione: prova ogni nota One Shot' },
+  { name: 'Foglio vero', info: 'foto di un disegno a pennarello: prova la lettura su un foglio reale' },
   { name: 'Curve', info: 'linee oblique e ondulate: prova glissando e intonazione' },
   { name: 'Pieno', info: 'moltissimi tratti insieme: prova il carico e il tetto delle voci' },
   { name: 'Solo ritmo', info: 'nessun disegno: prova le 4 percussioni campionate' }
@@ -3042,6 +3048,7 @@ function demoInk(v) {
   function X(st) { return R.x + st * R.w / 16; }
   function line(pts, c, w) { return '<path d="M' + pts.map(function (p) { return r2(p[0]) + ' ' + r2(p[1]); }).join('L') + '" stroke="' + c + '" stroke-width="' + (w || 4) + '" stroke-linecap="round" stroke-linejoin="round" fill="none"/>'; }
   function dot(x, y, c) { return '<circle cx="' + r2(x) + '" cy="' + r2(y) + '" r="3.1" fill="' + c + '"/>'; }
+  if (v == 2) return '<image href="' + DEMO_FOTO + '" x="' + L.sheet.x + '" y="' + L.sheet.y + '" width="' + L.sheet.w + '" height="' + L.sheet.h + '" preserveAspectRatio="none"/>';
   if (v == 0) {
     [[0, 48], [4, 57], [8, 53], [12, 55]].forEach(function (b) { s += line([[X(b[0]) + 3, Y(b[1])], [X(b[0] + 4) - 3, Y(b[1])]], C.bass, 4); });
     [60, 62, 64, 60, 60, 62, 64, 60, 64, 65, 67, 67, 64, 65, 67, 67].forEach(function (m, k) { s += dot(X(k) + R.w / 32, Y(m), C.piano); });
@@ -3080,6 +3087,7 @@ function demoTokensV2(v) {
 }
 function loadDemo(v, b) {
   if (v != null) demoV = v; if (b != null) demoB = b;
+  S.patOverride = false;
   var mc = L.instruments.map(function () { return false; }), md = L.drums.map(function () { return false; });
   var body = twDefs() + twStatic() + twDynamic({ ink: demoInk(), tokens: demoTokensV2(), muteC: mc, muteD: md, knob: demoB < 0 ? -20 : bpmToAngle(BEATS[demoB].bpm) });
   if (demoB >= 0) { S.bpm = BEATS[demoB].bpm; renderUI(); }
@@ -4294,7 +4302,7 @@ var TWSEQ = null;
 function twSeqGeo() { var C = DV.colL; return { cx: C.cx, bx: C.cx, by: 146, br: 9, sq: 17, gap: 3, top: 168 }; }
 function twSeqDraw() {
   var g = $('twSeq'); if (!g) return; var G = twSeqGeo(), s = '', on = SEQ.on;
-  s += '<g class="twsq" data-k="seq" role="button" tabindex="0" aria-label="Sequenza"><circle cx="' + G.bx + '" cy="' + G.by + '" r="' + G.br + '" fill="' + (on ? '#e4572e' : '#141414') + '" filter="url(#twSh2)"/>' +
+  s += '<g class="twsq" data-k="seq" role="button" tabindex="0" aria-label="Sequenza"><circle cx="' + G.bx + '" cy="' + G.by + '" r="' + G.br + '" fill="' + (on ? '#e4572e' : '#141414') + '"/>' +
     '<text x="' + G.bx + '" y="' + (G.by + 3) + '" text-anchor="middle" font-size="8.5" font-weight="800" fill="#fff">' + (on ? '■' : '▶▶') + '</text></g>';
   for (var i = 0; i < 4; i++) {
     var x = G.cx - G.gap / 2 - G.sq + (i % 2) * (G.sq + G.gap), y = G.top + Math.floor(i / 2) * (G.sq + G.gap), sl = SEQ.slots[i], cur = on && SEQ.cur == i, cue = on && SEQ.cue == i;
