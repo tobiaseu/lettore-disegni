@@ -544,6 +544,7 @@ body{padding-bottom:44px}
       <button class="btn big wsstart" id="wsStart">● Inizia a registrare</button>
       <button class="btn" id="wsMark" title="Aggiungi una nota al registro in questo punto del video">📝 Segna un momento</button>
     </div>
+    <div class="group" style="margin-bottom:8px;align-items:center"><span class="muted" id="wsFolder" style="font-size:12.5px"></span><button class="btn" id="wsPick" title="Scegli dove salvare le registrazioni">Scegli cartella</button></div>
     <label class="wsname">Nome della registrazione <input id="wsName" type="text" placeholder="es. Gruppo 1 · classe 3B" maxlength="80"></label>
     <div class="wsaudio">
       <div class="seg" role="radiogroup" aria-label="Audio del video"><button class="on" data-mic="0">🎹 Solo strumento</button><button data-mic="1">🎹 + 🎤 Strumento e voci</button></div>
@@ -4352,7 +4353,7 @@ var WS = (function () {
     clearTimeout(rotateT); clearInterval(timer);
     var r = rec; rec = null;
     var fin = function () { api.active = false; if (drawW) { drawW.terminate(); drawW = null; } if ($('wsModal').hidden) micOff();
-      if ($('wsName')) $('wsName').value = ''; sess.done = true; putSess(); ui(); list(); toast('Video del workshop salvato: scaricalo da "Video workshop"'); };
+      if ($('wsName')) $('wsName').value = ''; sess.done = true; putSess(); ui(); list(); var sid = sess.id; api.ensureFolder(false, function (ok) { if (ok) { api.download(sid, 'all'); toast('Salvo il workshop in «' + root.name + ' › Registrazione workshop ' + dayStr(new Date()) + '»'); } else toast('Video del workshop salvato: scaricalo da "Video workshop"'); }); };
     if (r) { r.onstop = function () { setTimeout(fin, 300); }; try { r.requestData(); r.stop(); } catch (e) { fin(); } } else fin();
   };
   /* ---------- file da scaricare ---------- */
@@ -4411,9 +4412,35 @@ var WS = (function () {
   }
   function fname(s) { return ((s.name || s.id).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '-') || s.id).slice(0, 60); }
   function dl(blob, name) { var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 4000); }
+  /* ---------- v8: cartella «Registrazione workshop AAAA-MM-GG» ----------
+     Il browser non può scrivere da solo sul Desktop: la prima volta si sceglie una cartella (di solito sul Desktop) e il programma se la ricorda.
+     Dentro crea «Registrazione workshop <data>» e ci mette tutte le registrazioni di quel giorno, anche di sessioni diverse. */
+  var root = null, FOLDERDB = 'lettore-v8-cartella';
+  function dirDb(cb) { var rq; try { rq = indexedDB.open(FOLDERDB, 1); } catch (e) { cb(null); return; } rq.onupgradeneeded = function () { rq.result.createObjectStore('h'); }; rq.onsuccess = function () { cb(rq.result); }; rq.onerror = function () { cb(null); }; }
+  function keepRoot(h) { dirDb(function (d) { if (d) try { d.transaction('h', 'readwrite').objectStore('h').put(h, 'root'); } catch (e) {} }); }
+  function loadRoot(cb) { if (root) return cb(root); dirDb(function (d) { if (!d) return cb(null); try { var g = d.transaction('h').objectStore('h').get('root'); g.onsuccess = function () { root = g.result || null; cb(root); }; g.onerror = function () { cb(null); }; } catch (e) { cb(null); } }); }
+  function perm(h, ask, cb) { if (!h || !h.queryPermission) return cb(!!h); h.queryPermission({ mode: 'readwrite' }).then(function (p) { if (p == 'granted') return cb(true); if (!ask) return cb(false); return h.requestPermission({ mode: 'readwrite' }).then(function (p2) { cb(p2 == 'granted'); }); }).catch(function () { cb(false); }); }
+  api.folderOk = !!window.showDirectoryPicker;
+  api.setRoot = function (h) { root = h; keepRoot(h); folderTxt(); };   /* anche per i test */
+  api.pickFolder = function (cb) {
+    if (!window.showDirectoryPicker) { toast('Questo browser non può salvare in una cartella: usa Chrome o Edge'); cb && cb(false); return; }
+    window.showDirectoryPicker({ id: 'lettore-workshop', mode: 'readwrite', startIn: 'desktop' }).then(function (h) { api.setRoot(h); toast('Le registrazioni andranno in «' + h.name + '»'); cb && cb(true); })
+      .catch(function (e) { if (e && e.name != 'AbortError') toast('Il browser non permette questa cartella: scegline una dentro il Desktop (creane una nuova, per esempio «Workshop»)'); cb && cb(false); });
+  };
+  /* pronta = c'è una cartella e il permesso di scriverci (ask = posso chiedere il permesso, serve un clic) */
+  api.ensureFolder = function (ask, cb) { loadRoot(function (h) { if (!h) return cb(false); perm(h, ask, function (ok) { folderTxt(); cb(ok); }); }); };
+  function folderTxt() { var e = $('wsFolder'); if (!e) return; e.textContent = root ? 'Salva in «' + root.name + '» › Registrazione workshop ' + dayStr(new Date()) : 'Nessuna cartella scelta: i file vanno nei Download del browser.'; $('wsPick').textContent = root ? 'Cambia cartella' : 'Scegli cartella'; }
+  function dayStr(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+  function out(blob, name, s, cb) {
+    if (!root) { dl(blob, name); cb && cb(false); return; }
+    var d = new Date(s && s.start || Date.now()), nm = pad(d.getHours()) + '-' + pad(d.getMinutes()) + '-' + pad(d.getSeconds()) + ' ' + name;
+    root.getDirectoryHandle('Registrazione workshop ' + dayStr(d), { create: true }).then(function (dir) { return dir.getFileHandle(nm, { create: true }); })
+      .then(function (fh) { return fh.createWritable(); }).then(function (w) { return w.write(blob).then(function () { return w.close(); }); })
+      .then(function () { cb && cb(true); }).catch(function () { dl(blob, name); cb && cb(false); });
+  }
   function ext(mt) { return /mp4/.test(mt) ? 'mp4' : 'webm'; }
   api.download = function (id, what, sg) {
-    openDb(function (d) { d.transaction('sess').objectStore('sess').get(id).onsuccess = function (e) { var s = e.target.result; if (!s) return;
+    openDb(function (d) { d.transaction('sess').objectStore('sess').get(id).onsuccess = function (e) { var s = e.target.result; if (!s) return; var dl = function (b, n) { out(b, n, s); };
       if (what == 'csv') dl(new Blob(['﻿' + csv(s)], { type: 'text/csv' }), fname(s) + '-registro.csv');
       else if (what == 'json') dl(new Blob([JSON.stringify(s, null, 1)], { type: 'application/json' }), fname(s) + '-registro.json');
       else if (what == 'vtt') dl(new Blob([vtt(s, sg)], { type: 'text/vtt' }), fname(s) + '-parte' + (sg + 1) + '.vtt');
@@ -4496,7 +4523,15 @@ var WS = (function () {
     $('bWs').onclick = function () { $('wsModal').hidden = false; initAudioSafe(); ensureNodes(); renderAudioUi(); if (pref.mic) micOn(); listDevs(); ui(); list(); };
     $('wsClose').onclick = closeM;
     $('wsModal').onclick = function (e) { if (e.target === this) closeM(); };
-    $('wsStart').onclick = function () { if (api.active) api.stop(); else api.start(); };
+    $('wsStart').onclick = function () {
+      if (api.active) { api.stop(); return; }
+      api.ensureFolder(true, function (ok) {                 /* v8: prima volta -> si sceglie la cartella; poi se la ricorda */
+        if (ok || !api.folderOk) { api.start(); return; }
+        api.pickFolder(function () { api.start(); });
+      });
+    };
+    $('wsPick').onclick = function () { api.pickFolder(); };
+    api.ensureFolder(false, function () { folderTxt(); });
     document.querySelectorAll('.wsaudio [data-mic]').forEach(function (b) { b.onclick = function () { setMicMode(b.dataset.mic == '1'); }; });
     $('wsMicVol').oninput = function () { pref.vol = +this.value; savePref(); if (nodes && pref.mic) nodes.mic.gain.setTargetAtTime(pref.vol, AC.currentTime, .05); };
     $('wsMicDev').onchange = function () { pref.dev = this.value; savePref(); var was = !!micStream; micOff(); if (pref.mic && (was || api.active || !$('wsModal').hidden)) micOn(function (ok) { if (ok) add('audio', '🎤 microfono cambiato'); }); };
