@@ -3061,8 +3061,8 @@ var DEMOS = [
   { name: 'Base', info: 'tutti gli strumenti insieme: Do – Sol', div: 1 },
   { name: 'Note lunghe', info: 'accordi tenuti di basso, violino e flauto: prova Sustain e loop', div: 1 },
   { name: 'Foglio vero', info: 'foto di un disegno a pennarello: prova la lettura su un foglio reale' },
-  { name: 'Fra Martino campanaro', info: 'la melodia al flauto, con basso, piano e violino di accompagnamento', own: true, bpm: 60, div: .25,
-    beat: function () { var k = [], h = []; for (var i = 0; i < 16; i += 2) { k.push(i); h.push(i + 1); } return mkBeat(k, [], h, []); } },
+  { name: 'Inno d\'Italia', info: 'la prima frase in 4/4 (sol maggiore): «Fratelli d\'Italia, l\'Italia s\'è desta»', own: true, bpm: 110, div: .5, key: 7,
+    beat: function () { return mkBeat([0, 4, 8, 12], [], [], [2, 6, 10, 14]); } },
   { name: 'Curve', info: 'linee oblique e ondulate: prova glissando e intonazione', div: 1 },
   { name: 'Pieno', info: 'moltissimi tratti insieme: prova il carico e il tetto delle voci', div: 1 },
   { name: 'Solo ritmo', info: 'nessun disegno: prova le 4 percussioni campionate', div: 1 }
@@ -3080,13 +3080,6 @@ var BEATS = [
 ];
 var demoV = 0, demoB = 0;
 /* v8: note dei demo scritte in MIDI + colonne (0–64). Il disegno usa la stessa mappa del lettore: fasce uguali per ogni nota della scala dello strumento */
-var FRA_MARTINO = (function () {
-  var mel = [], bar = function (a, c) { return a.map(function (n) { return n; }); };
-  var l1 = [[60, 2], [62, 2], [64, 2], [60, 2]], l2 = [[64, 2], [65, 2], [67, 4]], l3 = [[67, 1], [69, 1], [67, 1], [65, 1], [64, 2], [60, 2]], l4 = [[60, 2], [67, 2], [60, 4]];
-  [l1, l1, l2, l2, l3, l3, l4, l4].forEach(function (l) { l.forEach(function (n) { mel.push(n); }); });
-  var t = 0, out = []; mel.forEach(function (n) { out.push([n[0], t, n[1]]); t += n[1]; });
-  return out; /* [midi, colonna, lunghezza] */
-})();
 function demoNotes(v) {
   var o = { bass: [], piano: [], guitar: [], violin: [], flute: [] };
   if (v == 0) {
@@ -3100,11 +3093,12 @@ function demoNotes(v) {
     o.violin = [[64, 0, 30], [67, 32, 30]];
     o.flute = [[79, 0, 30], [74, 32, 30]];
   } else if (v == 3) {
-    o.flute = FRA_MARTINO;
-    o.violin = [[64, 0, 30], [62, 32, 14], [64, 48, 14]]; /* nota tenuta di accompagnamento: note vicine dello stesso strumento si fonderebbero in un solo tratto */
-    var ch = [36, 36, 36, 36, 36, 36, 36, 43, 36, 43, 36, 36, 36, 43, 36, 36]; /* mezza battuta alla volta: 16 mezze battute da 4 colonne */
-    ch.forEach(function (m, i) { o.bass.push([m, i * 4, 3]); });
-    ch.forEach(function (m, i) { o.piano.push([m == 36 ? 52 : 50, i * 4, 1], [m == 36 ? 55 : 59, i * 4 + 2, 1]); });
+    /* Inno di Mameli, prima frase, in sol maggiore (note da lucioimbriglio.it): anacrusi «Fra» in fondo al foglio, così nel loop torna da sola. [midi, colonna, lunghezza]; 1 sedicesimo = 2 colonne */
+    o.flute = [[62, 0, 6], [64, 6, 2], [62, 8, 4], [71, 12, 4], [71, 16, 6], [72, 22, 2], [71, 24, 4], [71, 28, 4],
+               [74, 32, 6], [72, 38, 2], [71, 40, 4], [69, 44, 4], [71, 48, 6], [69, 54, 2], [67, 56, 4], [62, 60, 4]];
+    o.bass = [[43, 0, 15], [43, 16, 15], [48, 32, 15], [50, 48, 15]];
+    var G = [59, 62], Cc = [60, 64], D = [62, 66], ch = [G, G, G, G, Cc, Cc, D, D];
+    ch.forEach(function (c, i) { c.forEach(function (m) { o.piano.push([m, i * 8, 3]); }); });
   }
   Object.keys(o).forEach(function (k) { var a = o[k]; for (var i = 0; i < a.length - 1; i++) if (a[i][0] == a[i + 1][0] && a[i][1] + a[i][2] >= a[i + 1][1] && a[i][2] >= 2) a[i][2] -= 1; }); /* stessa nota di seguito: lascio uno stacco, sennò si fondono */
   return o;
@@ -3117,7 +3111,7 @@ function demoInk(v) {
   function line(pts, c, w, cap) { return '<path d="M' + pts.map(function (p) { return r2(p[0]) + ' ' + r2(p[1]); }).join('L') + '" stroke="' + c + '" stroke-width="' + (w || 4) + '" stroke-linecap="' + (cap || 'round') + '" stroke-linejoin="round" fill="none"/>'; }
   function dot(x, y, c) { return '<circle cx="' + r2(x) + '" cy="' + r2(y) + '" r="3.1" fill="' + c + '"/>'; }
   function T(t) { return R.y + R.h - t * R.h; } /* t = 0 (in basso) … 1 (in alto) */
-  function Yn(key, m) { var pn = scaleNotes(INST_BASE[key], INST_BASE[key] + INST_SPAN[key], keySteps()), i = Math.max(0, pn.indexOf(m)); return T((i + .5) / pn.length); }
+  function Yn(key, m) { var dk = DEMOS[v].key || 0, st = L.scales[2].steps.map(function (x) { return (x + dk) % 12; }), pn = scaleNotes(INST_BASE[key], INST_BASE[key] + INST_SPAN[key], st), i = Math.max(0, pn.indexOf(m)); return T((i + .5) / pn.length); }
   if (v == 2) return '<image href="' + DEMO_FOTO + '" x="' + L.sheet.x + '" y="' + L.sheet.y + '" width="' + L.sheet.w + '" height="' + L.sheet.h + '" preserveAspectRatio="none"/>';
   var nt = demoNotes(v);
   Object.keys(nt).forEach(function (key) {
@@ -3154,7 +3148,7 @@ function loadDemo(v, b) {
   if (v != null) demoV = v; if (b != null) demoB = b;
   S.patOverride = false;
   var dm = DEMOS[demoV]; if (dm.own && b == null) demoB = -2; if (!dm.own && demoB == -2) demoB = 0;
-  S.scale = 2; S.key = 0; S.sheet = 'inst'; S.div = dm.div || 1; try { $('selSheet').value = 'inst'; } catch (e) {}
+  S.scale = 2; S.key = dm.key || 0; S.sheet = 'inst'; S.div = dm.div || 1; try { $('selSheet').value = 'inst'; } catch (e) {}
   var mc = L.instruments.map(function () { return false; }), md = L.drums.map(function () { return false; });
   var body = twDefs() + twStatic() + twDynamic({ ink: demoInk(), tokens: demoTokensV2(), muteC: mc, muteD: md, knob: demoBeat().bpm ? bpmToAngle(demoBeat().bpm) : -20 });
   if (demoBeat().bpm) S.bpm = demoBeat().bpm; renderUI();
