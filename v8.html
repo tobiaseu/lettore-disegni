@@ -3171,8 +3171,10 @@ function buildUI() {
     return true;
   }
   (function () { var tb = $('tbar'), bt = $('bTbar'); function set(open) { tb.hidden = !open; bt.setAttribute('aria-expanded', open); bt.textContent = open ? 'Opzioni ▴' : 'Opzioni ▾'; try { localStorage.setItem('lettore-v8-opzioni', open ? '1' : '0'); } catch (e) {} } var o = false; try { o = localStorage.getItem('lettore-v8-opzioni') == '1'; } catch (e) {} set(o); bt.onclick = function () { set(tb.hidden); }; })();  /* v8: pulsanti della visione nascosti di default: più spazio per foglio e matrice */
-  window.addEventListener('keydown', function (e) { if (!spaceKey(e)) return; e.preventDefault(); e.stopPropagation(); if (!e.repeat) { initAudioSafe(); togglePlay(); } }, true);
-  window.addEventListener('keyup', function (e) { if (spaceKey(e)) { e.preventDefault(); e.stopPropagation(); } }, true); /* il clic di un pulsante col focus parte al rilascio: lo blocco */
+  window.addEventListener('keydown', function (e) { if (!spaceKey(e)) return; e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation(); var ae = document.activeElement; if (ae && ae != document.body && /^(BUTTON|SELECT|A|SUMMARY)$/.test(ae.tagName)) ae.blur(); /* nessun controllo resta in primo piano: lo spazio non può più attivarlo */ if (!e.repeat) { initAudioSafe(); togglePlay(); } }, true);
+  ['keyup', 'keypress'].forEach(function (ev) { window.addEventListener(ev, function (e) { if (spaceKey(e)) { e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation(); } }, true); }); /* il clic di un pulsante col focus parte al rilascio: lo blocco */
+  document.addEventListener('click', function (e) { if (e.detail === 0 && spaceUp > performance.now() - 400) { e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation(); } }, true); /* rete di sicurezza: un clic nato dallo spazio (detail 0) viene scartato */
+  var spaceUp = 0; window.addEventListener('keydown', function (e) { if (e.key == ' ' || e.code == 'Space') spaceUp = performance.now(); }, true); window.addEventListener('keyup', function (e) { if (e.key == ' ' || e.code == 'Space') spaceUp = performance.now(); }, true);
   document.addEventListener('keydown', function (e) {
     if (e.target.tagName == 'INPUT' || e.target.tagName == 'SELECT' || e.target.tagName == 'TEXTAREA' || e.metaKey || e.ctrlKey || e.altKey) return;
     if ((e.key == ' ' || e.key == 'Enter') && e.target.tagName == 'BUTTON') return;
