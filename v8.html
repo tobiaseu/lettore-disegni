@@ -2148,7 +2148,8 @@ var RANGES = { o3: [48, 36], o2: [60, 24], o4: [36, 48] };
    basso 1a-2a-3a ottava (Do1–Do4) · chitarra e piano 3a-4a-5a (Do3–Do6) · flauto e violino 4a-5a-6a (Do4–Do7).
    Stessa altezza sul foglio = stessa nota nell'ottava: il basso suona due ottave sotto flauto e violino e un'ottava sotto chitarra e piano. */
 var INST_BASE = { flute: 60, violin: 60, piano: 48, guitar: 48, bass: 36 }; /* v8: prima nota (la più grave) di ogni strumento = Do più basso della libreria; 3 ottave in su */
-function rangeOf(n) { return S.sheet == 'inst' ? [INST_BASE[L.instruments[n.i].key], 36] : RANGES[S.sheet]; }
+var INST_SPAN = { flute: 24, violin: 36, piano: 36, guitar: 36, bass: 36 }; /* v8: il flauto copre 2 ottave (Do4–Do6), gli altri 3 */
+function rangeOf(n) { var k = L.instruments[n.i].key; return S.sheet == 'inst' ? [INST_BASE[k], INST_SPAN[k]] : RANGES[S.sheet]; }
 function rawMidi(n) {
   var r = rangeOf(n);
   if (r) {
