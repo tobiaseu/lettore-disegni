@@ -214,7 +214,7 @@ function voiceSlot(t, end) { /* tetto alle voci che suonano insieme: oltre MAXV 
    Nota corta (<= SHORT secondi) -> file One Shot. Nota più lunga -> file Sustain, che per flauto, violino e basso ha un punto di loop
    (con dissolvenza già dentro il file) e si ripete finché dura il tratto; piano e chitarra non si ripetono: finito il suono, la nota si spegne da sola.
    Altezza: si parte dalla nota della libreria più vicina e si corregge con playbackRate (serve anche per glissando e tratti liberi). */
-var SMP = { on: true, base: 'campioni/', state: 'idle', done: 0, total: 0, man: null, bank: {}, gen: 0, err: '', SHORT: .35, drums: null, dtrim: { kick: 1, clap: .3, hat: .35, snare: .45 }, trim: { flute: 3.2, violin: 2.6, piano: 1.6, guitar: .5, bass: 2.4 }, notify: null };
+var SMP = { on: true, base: 'campioni/', state: 'idle', done: 0, total: 0, man: null, bank: {}, gen: 0, err: '', SHORT: .35, drums: null, dtrim: { kick: 1, clap: .3, hat: .35, snare: .45 }, trim: { flute: 3.6, violin: 2.6, piano: 1.6, guitar: .5, bass: 2.4 }, notify: null };
 try { if (localStorage.getItem('lettore-v8-campioni') == '0') SMP.on = false; } catch (e) {}
 function smpSay() { if (SMP.notify) try { SMP.notify(); } catch (e) {} }
 function smpDecode(ab) { return new Promise(function (res, rej) { var p = AC.decodeAudioData(ab, res, rej); if (p && p.catch) p.catch(rej); }); }
