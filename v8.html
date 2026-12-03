@@ -228,7 +228,7 @@ footer{padding:4px 22px 26px;color:var(--muted);font-size:12.5px}
   html,body{height:100%;overflow:hidden}
   body{display:grid;grid-template-rows:auto minmax(0,1fr);height:100vh;padding-bottom:10px}
   header{padding:8px 16px}
-  .stagearea{display:grid;grid-template-columns:minmax(0,1fr) min(58vw,calc((100vh - 86px) * var(--twasp,.8) + 26px));gap:10px;padding:0 10px;min-height:0;align-items:stretch}
+  .stagearea{display:grid;grid-template-columns:minmax(0,1fr) min(58vw,calc((var(--twh,calc(100vh - 64px)) - 22px) * var(--twasp,.8) + 26px));gap:10px;padding:0 10px;min-height:0;align-items:stretch}
   .colL{display:flex;flex-direction:column;gap:10px;min-height:0;min-width:0}
   .colL>.term{flex:1 1 58%;min-height:0}
   .dockbox{flex:1 1 42%;min-height:0;display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--line);border-radius:14px;overflow:hidden}
@@ -3227,7 +3227,8 @@ document.addEventListener('visibilitychange', function () { if (document.visibil
 var lastTele = 0;
 var lastDraw = 0;
 function frameLoop(t) { if (!t || t - lastDraw > 30 || manualPts) { lastDraw = t || 0; drawView(); } updateTwin(); /* v7: anteprima camera a ~30 fotogrammi/s anche su schermi a 120 Hz: metà lavoro, stessa fluidità */ if (!lastTele || t - lastTele > 250) { lastTele = t || 1; updateTele(); updateDockMini(); if (S.rec) $('recTwTxt').textContent = 'STOP · SALVA ' + fmtDur((performance.now() - toggleRec.t0) / 1000); } requestAnimationFrame(frameLoop); }
-buildUI(); readLoop(); requestAnimationFrame(frameLoop);
+function fitTwin() { var a = document.querySelector('.stagearea'); if (a) document.documentElement.style.setProperty('--twh', a.clientHeight + 'px'); }
+window.addEventListener('resize', fitTwin); buildUI(); fitTwin(); setTimeout(fitTwin, 300); readLoop(); requestAnimationFrame(frameLoop);
 logEvent('pronto · base ' + L.board.w + '×' + L.board.h + ' mm · ' + (S.hand == 'right' ? 'destrimano' : 'mancino'));
 function classifyQ(q) {
   var h = q[0], s = q[1], v = q[2], sens = S.sens;
