@@ -318,7 +318,7 @@ body{padding-bottom:44px}
           <p>Carica una foto frontale del foglio su sfondo bianco: tutta l'immagine è il foglio A4, niente da riconoscere e niente matrice. Il lato lungo è il tempo, da sinistra a destra; in alto le note acute.</p>
           <button class="go" id="goCam">Accendi la camera</button>
           <div class="alt">
-            <button class="tbtn" id="goDemo">Demo senza camera</button>
+            <span id="goDemos" style="display:contents"></span>
             <label class="tbtn" style="display:inline-flex;align-items:center">Usa una foto<input type="file" accept="image/*" id="goPhoto" hidden></label>
           </div>
           <div id="camHelp" hidden></div>
@@ -426,7 +426,7 @@ body{padding-bottom:44px}
         <label class="row" id="rowTorch" hidden>Torcia del telefono <input type="checkbox" id="cTorch"></label>
         <label class="row" id="rowZoom" hidden><span>Zoom <b id="vZoom">1×</b><br><span class="muted" id="zoomHint"></span></span><input type="range" id="rZoom" min="1" max="2" step="0.1" value="1" aria-label="Zoom della camera"></label>
         <label class="row">Usa una foto <input type="file" accept="image/*" id="filePhoto"></label>
-        <div class="group" style="padding-top:8px"><button class="btn" id="bCam">Accendi la camera</button><button class="btn" id="bDemo">Demo</button></div>
+        <div class="group" style="padding-top:8px"><button class="btn" id="bCam">Accendi la camera</button><select id="selDemo" class="btn" aria-label="Quale demo"></select><button class="btn" id="bDemo">Demo</button></div>
       </div>
       <div class="card">
         <h3>Tastiera e Makey Makey</h3>
@@ -2859,38 +2859,74 @@ function bindTwin() {
 }
 
 /* ---------------- demo della base v2 (immagine finta per la camera) ---------------- */
-function demoInk() {
+/* v8: più demo da provare senza camera. Ognuna è un disegno + un ritmo (righe: cassa, battimani, charleston, rullante) */
+var DEMOS = [
+  { name: 'Base', info: 'tutti gli strumenti insieme', beat: null },
+  { name: 'Note lunghe', info: 'basso, violino e flauto lunghi: prova il Sustain e i loop', beat: [[1,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]] },
+  { name: 'Scale', info: 'punti staccati su tutta l\'estensione: prova ogni nota One Shot', beat: [[1,0,0,0,1,0,0,0,1,0,0,0,1,0,0,0],[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]] },
+  { name: 'Curve', info: 'linee oblique e ondulate: prova glissando e intonazione', beat: [[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],[1,0,1,0,1,0,1,0,1,0,1,0,1,0,1,0],[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]] },
+  { name: 'Pieno', info: 'moltissimi tratti insieme: prova il carico e il tetto delle voci', beat: null },
+  { name: 'Solo ritmo', info: 'nessun disegno: prova le 4 percussioni campionate', beat: [[1,0,0,1,0,0,1,0,1,0,0,1,0,0,1,0],[0,0,0,0,1,0,0,0,0,0,0,0,1,0,0,0],[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],[0,0,0,0,1,0,0,0,0,0,0,0,1,0,0,1]] }
+];
+var demoV = 0;
+function demoInk(v) {
+  v = v == null ? demoV : v;
   var R = L.read, C = {}, s = '';
   L.instruments.forEach(function (i) { C[i.key] = i.color; });
   function Y(m) { return R.y + R.h - ((m - 48) + .5) / 36 * R.h; }
   function X(st) { return R.x + st * R.w / 16; }
   function line(pts, c, w) { return '<path d="M' + pts.map(function (p) { return r2(p[0]) + ' ' + r2(p[1]); }).join('L') + '" stroke="' + c + '" stroke-width="' + (w || 4) + '" stroke-linecap="round" stroke-linejoin="round" fill="none"/>'; }
   function dot(x, y, c) { return '<circle cx="' + r2(x) + '" cy="' + r2(y) + '" r="3.1" fill="' + c + '"/>'; }
-  [[0, 48], [4, 57], [8, 53], [12, 55]].forEach(function (b) { s += line([[X(b[0]) + 3, Y(b[1])], [X(b[0] + 4) - 3, Y(b[1])]], C.bass, 4); });
-  [60, 62, 64, 60, 60, 62, 64, 60, 64, 65, 67, 67, 64, 65, 67, 67].forEach(function (m, k) { s += dot(X(k) + R.w / 32, Y(m), C.piano); });
-  s += line([[X(0) + 4, Y(72)], [X(4), Y(72)], [X(6), Y(76)], [X(8) - 4, Y(76)]], C.violin, 3.5);
-  [2, 6, 10, 14].forEach(function (k) { s += line([[X(k) + 3, Y(67) + 2], [X(k) + 8, Y(69)], [X(k) + 13, Y(67) + 2]], C.guitar, 2.8); });
-  s += line([[X(9) + 3, Y(77)], [X(15) - 3, Y(83)]], C.flute, 3.4);
+  if (v == 0) {
+    [[0, 48], [4, 57], [8, 53], [12, 55]].forEach(function (b) { s += line([[X(b[0]) + 3, Y(b[1])], [X(b[0] + 4) - 3, Y(b[1])]], C.bass, 4); });
+    [60, 62, 64, 60, 60, 62, 64, 60, 64, 65, 67, 67, 64, 65, 67, 67].forEach(function (m, k) { s += dot(X(k) + R.w / 32, Y(m), C.piano); });
+    s += line([[X(0) + 4, Y(72)], [X(4), Y(72)], [X(6), Y(76)], [X(8) - 4, Y(76)]], C.violin, 3.5);
+    [2, 6, 10, 14].forEach(function (k) { s += line([[X(k) + 3, Y(67) + 2], [X(k) + 8, Y(69)], [X(k) + 13, Y(67) + 2]], C.guitar, 2.8); });
+    s += line([[X(9) + 3, Y(77)], [X(15) - 3, Y(83)]], C.flute, 3.4);
+  } else if (v == 1) {
+    s += line([[X(0) + 3, Y(50)], [X(8) - 3, Y(50)]], C.bass, 4) + line([[X(8) + 3, Y(55)], [X(16) - 3, Y(55)]], C.bass, 4);
+    s += line([[X(1), Y(64)], [X(9), Y(64)]], C.violin, 3.5) + line([[X(9) + 4, Y(70)], [X(15), Y(70)]], C.violin, 3.5);
+    s += line([[X(2), Y(78)], [X(8), Y(78)]], C.flute, 3.4) + line([[X(9), Y(82)], [X(16) - 3, Y(82)]], C.flute, 3.4);
+  } else if (v == 2) {
+    for (var k = 0; k < 16; k++) { s += dot(X(k) + R.w / 32, Y(48 + k * 2.2), C.piano); s += dot(X(k) + R.w / 32, Y(83 - k * 2.2), C.guitar); }
+    for (var k2 = 0; k2 < 8; k2++) { s += dot(X(k2 * 2) + R.w / 32, Y(50 + k2 * 4), C.violin); s += dot(X(k2 * 2 + 1) + R.w / 32, Y(80 - k2 * 4), C.flute); s += dot(X(k2 * 2) + R.w / 32, Y(48 + k2 * 2), C.bass); }
+  } else if (v == 3) {
+    var w = []; for (var a = 0; a <= 40; a++) w.push([X(0) + 3 + a * (R.w - 6) / 40, Y(77 + 4 * Math.sin(a / 40 * Math.PI * 4))]);
+    s += line(w, C.flute, 3.2);
+    s += line([[X(0) + 3, Y(52)], [X(16) - 3, Y(80)]], C.violin, 3.4) + line([[X(0) + 3, Y(80)], [X(16) - 3, Y(52)]], C.guitar, 3);
+    var z = []; for (var b = 0; b <= 8; b++) z.push([X(b * 2) + 3, Y(b % 2 ? 66 : 58)]);
+    s += line(z, C.piano, 3) + line([[X(0) + 3, Y(49)], [X(5), Y(56)], [X(10), Y(50)], [X(16) - 3, Y(60)]], C.bass, 4);
+  } else if (v == 4) {
+    var seed = 7; function rnd() { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }
+    ['bass', 'piano', 'guitar', 'violin', 'flute'].forEach(function (key) {
+      for (var q = 0; q < 14; q++) {
+        var x0 = X(rnd() * 14), y0 = Y(48 + rnd() * 35), len = rnd() * 3 + .4;
+        s += rnd() < .45 ? dot(x0, y0, C[key]) : line([[x0, y0], [x0 + len * R.w / 16, y0 + (rnd() - .5) * R.h * .25]], C[key], 2.6 + rnd());
+      }
+    });
+  }
   return s;
 }
-function demoTokensV2() {
-  var s = '', beat = BOARD.demoBeat;
+function demoTokensV2(v) {
+  v = v == null ? demoV : v;
+  var s = '', beat = DEMOS[v].beat || BOARD.demoBeat;
   beat.forEach(function (row, i) { row.forEach(function (on, j) { if (on) s += tplShapeSvg(L.drums[i].shape, L.matrix.colX(j), L.matrix.rowY(i), 1, '#111'); }); });
   return s;
 }
-function loadDemo() {
+function loadDemo(v) {
+  if (v != null) demoV = v; if (demoV >= 0) { var dn = DEMOS[demoV]; srcLabelDemo = dn.name; }
   var mc = L.instruments.map(function () { return false; }), md = L.drums.map(function () { return false; });
   var body = twDefs() + twStatic() + twDynamic({ ink: demoInk(), tokens: demoTokensV2(), muteC: mc, muteD: md, knob: -20 });
   var Sh = L.sheet, svg = S.mode == 'sheet' && S.full ? BOARD.svg('<rect x="' + Sh.x + '" y="' + Sh.y + '" width="' + Sh.w + '" height="' + Sh.h + '" fill="#fff"/>' + demoInk(), Sh.x, Sh.y, Sh.w, Sh.h, 'width="' + Sh.w * 4 + '" height="' + Sh.h * 4 + '"')
     : BOARD.svg(body, -20, -20, L.board.w + 40, L.board.h + 40, 'width="' + (L.board.w + 40) * 2.2 + '" height="' + (L.board.h + 40) * 2.2 + '"');
   svg = svg.replace('<svg ', '<svg style="background:' + (S.mode == 'sheet' && S.full ? '#fff' : S.mode == 'sheet' ? '#4a4741' : '#a9a59c') + '" ');
   var im = new Image();
-  im.onload = function () { useImage(im); srcLabel = 'demo · base v2 disegnata al computer'; toast('Demo: la base in cartone vista dalla camera'); };
+  im.onload = function () { useImage(im); srcLabel = 'demo · ' + DEMOS[demoV].name; toast('Demo «' + DEMOS[demoV].name + '»: ' + DEMOS[demoV].info + (S.mode == 'sheet' && S.full && DEMOS[demoV].beat ? ' · le percussioni si leggono solo con la base in cartone: cambia la lettura nel menu in alto' : '')); };
   im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
 }
 
 /* ---------------- telemetria ---------------- */
-var srcLabel = '';
+var srcLabel = '', srcLabelDemo = '';
 function pctBar(v, col) { return '<span class="t"><i style="width:' + Math.round(Math.max(0, Math.min(1, v)) * 100) + '%;background:' + col + '"></i></span>'; }
 function updateTele() {
   var n = readTimes.length, fps = n > 1 ? (n - 1) * 1000 / (readTimes[n - 1] - readTimes[0]) : 0;
@@ -3064,11 +3100,14 @@ function buildUI() {
   $('selCam').onchange = function () { userPickedCam = true; startCamera(this.value).then(function () { srcLabel = ''; hideStart(); }).catch(explainCameraError); };
   $('filePhoto').onchange = function () { if (this.files[0]) { initAudioSafe(); loadPhoto(this.files[0]); srcLabel = this.files[0].name; hideStart(); } };
   $('bCal').onclick = function () { padState = {}; knobState = {}; ctlRef = {}; resetCtlTrack(); railState = {}; toast('Pulsanti ricalibrati: tieni le mani lontane per un secondo'); };
-  $('bDemo').onclick = function () { initAudioSafe(); loadDemo(); hideStart(); };
+  $('selDemo').innerHTML = DEMOS.map(function (d, i) { return '<option value="' + i + '">' + (i + 1) + ' · ' + d.name + '</option>'; }).join('');
+  $('selDemo').onchange = function () { initAudioSafe(); loadDemo(+this.value); };
+  $('bDemo').onclick = function () { initAudioSafe(); loadDemo(+$('selDemo').value); hideStart(); };
   $('bCam').onclick = askCamera;
   $('goCam').onclick = askCamera;
   if (inAppBrowser()) camHelp('Questa pagina è aperta dentro un\'app: la camera di solito è bloccata.', openElsewhereSteps());
-  $('goDemo').onclick = function () { initAudioSafe(); loadDemo(); hideStart(); };
+  $('goDemos').innerHTML = DEMOS.map(function (d, i) { return '<button class="tbtn" data-demo="' + i + '" title="' + d.info.replace(/"/g, '') + '">Demo ' + (i + 1) + ' · ' + d.name + '</button>'; }).join('');
+  $('goDemos').onclick = function (e) { var b = e.target.closest && e.target.closest('[data-demo]'); if (!b) return; initAudioSafe(); $('selDemo').value = b.dataset.demo; loadDemo(+b.dataset.demo); hideStart(); };
   $('goPhoto').onchange = function () { if (this.files[0]) { initAudioSafe(); loadPhoto(this.files[0]); srcLabel = this.files[0].name; hideStart(); } };
   document.addEventListener('keydown', function (e) {
     if (e.target.tagName == 'INPUT' || e.target.tagName == 'SELECT' || e.target.tagName == 'TEXTAREA' || e.metaKey || e.ctrlKey || e.altKey) return;
