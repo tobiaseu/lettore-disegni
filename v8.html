@@ -299,7 +299,7 @@ footer{padding:4px 22px 26px;color:var(--muted);font-size:12.5px}
   #pane-mix .mxkits{grid-template-columns:repeat(3,minmax(0,1fr))}
   #pane-mix .mxtabs{grid-row:1}
   #pane-mix .mxin>:nth-child(n+3){grid-row:2;min-height:0;overflow-y:auto;overflow-x:visible}
-  #pane-mix .mxstrips{overflow:visible;grid-auto-columns:128px}
+  #pane-mix .mxstrips{overflow:visible;grid-auto-columns:140px}
 }
 .dockbox #pane-set .sec>:first-child{flex-basis:330px;width:330px}
 .dockbox input[type=file]{max-width:100%;font-size:11px}
@@ -325,6 +325,20 @@ footer{padding:4px 22px 26px;color:var(--muted);font-size:12.5px}
 .arcitem .acts button{border:1px solid var(--line);background:var(--card);border-radius:8px;padding:5px 10px;font-size:12.5px;font-weight:600;cursor:pointer}
 .arcitem .acts .mp3{background:var(--ink);color:#fff;border-color:var(--ink)}
 .arcitem .acts .del{margin-left:auto;color:#b3261e}
+
+/* ---- v8: linee guida Apple (HIG) ---- */
+:root{--f:-apple-system,BlinkMacSystemFont,"SF Pro Text","SF Pro",system-ui,"Helvetica Neue",Helvetica,Arial,sans-serif;--ok:#12803f;--muted:#5f5d57}
+header .chip,header .chip span{color:var(--ink)!important}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.tog .st{color:#12803f}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
+@media (min-width:1000px){
+  .dockbar [role=tab]{min-height:32px}
+  .dockbox h3,.dockbox .tog .st,.dockbox .mxcap,.dockbox .mxkit small,.dockbox .mxl,.dockbox .mxv,.dockbox .mxm,.dockbox .mxso,.dockbox .mxopen{font-size:12.5px!important}
+  .dockbox .mxm,.dockbox .mxso,.dockbox .mxopen{min-height:32px}.dockbox .mxm,.dockbox .mxso{min-width:30px}.dockbox .mxopen{padding-inline:6px}
+  .dockbox .seg button,.dockbox .tbtn,.dockbox .btn{min-height:32px}
+}
+.mxbtn.acc{background:#c93d0b!important;border-color:#c93d0b!important}
 </style>
 </head>
 <body>
@@ -2932,17 +2946,17 @@ function devStatic() {
   s += disc(rc.x, rc.y, rc.r) + '<circle cx="' + rc.x + '" cy="' + rc.y + '" r="4.2" fill="#e4372e"/>';
   s += disc(rs.x, rs.y, rs.r) + '<path d="M' + r2(rs.x + 4.5) + ' ' + rs.y + 'H' + r2(rs.x - 3.5) + 'M' + r2(rs.x - .5) + ' ' + r2(rs.y - 4) + 'L' + r2(rs.x - 4.5) + ' ' + rs.y + 'L' + r2(rs.x - .5) + ' ' + r2(rs.y + 4) + '" fill="none" stroke="#fff" stroke-width="1.7" stroke-linejoin="miter"/>';
   /* scritte */
-  s += txt(rc.x, rc.y + rc.r + 7, 'REC', 5, lab) + txt(rs.x, rs.y + rs.r + 7, 'RESTART', 5, lab);
-  s += txt(DV.colL.cx, 160.5, 'SEQUENZA', 5, lab) + txt(DV.colL.cx, 214, 'DISEGNI', 5, lab);
-  s += txt(pl.x, 431, 'PLAY / STOP', 5, lab) + txt(79, 431, 'PERCUSSIONI', 5, lab) + txt(212, 431, 'STRUMENTI', 5, lab);
+  s += txt(rc.x, rc.y + rc.r + 7, 'REC', 6.2, lab) + txt(rs.x, rs.y + rs.r + 7, 'RESTART', 6.2, lab);
+  s += txt(DV.colL.cx, 160.5, 'SEQUENZA', 6.2, lab) + txt(DV.colL.cx, 214, 'DISEGNI', 6.2, lab);
+  s += txt(pl.x, 431, 'PLAY / STOP', 6.2, lab) + txt(79, 431, 'PERCUSSIONI', 6.2, lab) + txt(212, 431, 'STRUMENTI', 6.2, lab);
   return s;
 }
 function devKnobSvg(k, key, labelY, showVal) {
   var a = -135 + devKnobT(key) * 270, o = '', e;
   [-135, 135].forEach(function (b) { var p1 = BOARD.polar(k.x, k.y, k.r + 2, b), p2 = BOARD.polar(k.x, k.y, k.r + 4.2, b); o += '<line x1="' + r2(p1[0]) + '" y1="' + r2(p1[1]) + '" x2="' + r2(p2[0]) + '" y2="' + r2(p2[1]) + '" stroke="#8a857a" stroke-width=".9" stroke-linecap="round"/>'; });
   o += '<g transform="rotate(' + r2(a) + ' ' + k.x + ' ' + k.y + ')"><circle cx="' + k.x + '" cy="' + k.y + '" r="' + k.r + '" fill="#141414"/><line x1="' + k.x + '" y1="' + r2(k.y - k.r * .25) + '" x2="' + k.x + '" y2="' + r2(k.y - k.r * .8) + '" stroke="#fff" stroke-width="1.9" stroke-linecap="round"/></g>';
-  o += txt(k.x, labelY == null ? k.y + k.r + 8 : labelY, k.name, 5, { c: '#4a463e', w: 800, ls: .3 });
-  if (showVal !== false) o += txt(k.x, k.y + k.r + 14.5, devKnobTxt(key), 4.8, { c: '#6b665b', w: 700 });
+  o += txt(k.x, labelY == null ? k.y + k.r + 8 : labelY, k.name, 6.2, { c: '#4a463e', w: 800, ls: .3 });
+  if (showVal !== false) o += txt(k.x, k.y + k.r + 14.5, devKnobTxt(key), 6.2, { c: '#55514a', w: 700 });
   return o;
 }
 function devDynamic(st) {
