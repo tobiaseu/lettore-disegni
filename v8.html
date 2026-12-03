@@ -2886,11 +2886,17 @@ function devStatic() {
   /* corpo e camera */
   s += '<rect x="173" y="-6" width="30" height="16" rx="5" fill="#2b2b2e"/><circle cx="188" cy="0" r="4.4" fill="#0e0e10" stroke="#6d6d73" stroke-width=".8"/><circle cx="188" cy="0" r="1.5" fill="#3d5a80"/>';
   s += '<rect x="' + B.x + '" y="' + (B.y + 3) + '" width="' + B.w + '" height="' + B.h + '" rx="20" fill="rgba(60,50,35,.2)"/><rect x="' + B.x + '" y="' + B.y + '" width="' + B.w + '" height="' + B.h + '" rx="20" fill="#efeee9"/><rect x="' + B.x + '" y="' + B.y + '" width="' + B.w + '" height="' + B.h + '" rx="20" fill="none" stroke="#c9c5ba" stroke-width="1"/>';
-  /* altoparlanti */
+  /* altoparlanti quadrati: ghiera, fondo scuro e griglia di fori */
+  s += '<defs><linearGradient id="dvSpk" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#54555b"/><stop offset=".6" stop-color="#2d2d31"/><stop offset="1" stop-color="#1c1c1f"/></linearGradient></defs>';
   [12, 365].forEach(function (cx) {
-    s += '<circle cx="' + cx + '" cy="77" r="17.5" fill="#3a3a3e"/>';
-    var d = '<circle cx="' + cx + '" cy="77" r="1" fill="#9a9aa0"/>';
-    [[5, 6], [10.5, 12]].forEach(function (rg) { for (var q = 0; q < rg[1]; q++) { var a = q / rg[1] * 2 * Math.PI; d += '<circle cx="' + r2(cx + rg[0] * Math.cos(a)) + '" cy="' + r2(77 + rg[0] * Math.sin(a)) + '" r="1" fill="#9a9aa0"/>'; } });
+    var cy = 77, d = '', h = 18.5, row, col;
+    d += '<rect x="' + (cx - h) + '" y="' + (cy - h + 1.6) + '" width="' + 2 * h + '" height="' + 2 * h + '" rx="6" fill="rgba(60,50,35,.2)"/>';
+    d += '<rect x="' + (cx - h) + '" y="' + (cy - h) + '" width="' + 2 * h + '" height="' + 2 * h + '" rx="6" fill="#d9d6cc" stroke="#bdb9ad" stroke-width=".7"/>';
+    d += '<rect x="' + (cx - h + 2.2) + '" y="' + (cy - h + 2.2) + '" width="' + (2 * h - 4.4) + '" height="' + (2 * h - 4.4) + '" rx="4" fill="url(#dvSpk)"/>';
+    for (row = -3; row <= 3; row++) for (col = -3; col <= 3; col++) {
+      var x = col * 4.3, y = row * 4.3;
+      d += '<circle cx="' + r2(cx + x) + '" cy="' + r2(cy + y) + '" r="1.15" fill="#0c0c0e"/><circle cx="' + r2(cx + x - .3) + '" cy="' + r2(cy + y - .3) + '" r=".35" fill="#8c8d94"/>';
+    }
     s += d;
   });
   /* pannelli */
