@@ -226,16 +226,20 @@ footer{padding:4px 22px 26px;color:var(--muted);font-size:12.5px}
 /* ======== v2.1: schermata unica da computer ======== */
 @media (min-width:1000px){
   html,body{height:100%;overflow:hidden}
-  body{display:grid;grid-template-rows:auto minmax(0,1fr) auto auto;height:100vh}
+  body{display:grid;grid-template-rows:auto minmax(0,1fr);height:100vh;padding-bottom:10px}
   header{padding:8px 16px}
-  .stagearea{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:10px;padding:0 10px;min-height:0;align-items:stretch}
-  .stagearea>.panel{display:flex;flex-direction:column;min-height:0;padding:10px 12px}
+  .stagearea{display:grid;grid-template-columns:minmax(0,1fr) min(58vw,calc((100vh - 86px) * var(--twasp,.8) + 26px));gap:10px;padding:0 10px;min-height:0;align-items:stretch}
+  .colL{display:flex;flex-direction:column;gap:10px;min-height:0;min-width:0}
+  .colL>.term{flex:1 1 58%;min-height:0}
+  .dockbox{flex:1 1 42%;min-height:0;display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+  .dockbox .dockbar{margin-top:0;border-top:0;border-bottom:1px solid var(--line)}
+  .dockbox .dock{flex:1;height:auto;min-height:0;border-top:0}
+  .stagearea>.panel,.colL>.panel{display:flex;flex-direction:column;min-height:0;padding:10px 12px}
   .stage{flex:1;min-height:0;position:relative}
   #view{position:absolute;inset:0;width:100%;height:100%;aspect-ratio:auto;object-fit:contain}
   #twinWrap{flex:1;min-height:0;position:relative}
-  #twin{position:absolute;left:6px;top:6px;width:calc(100% - 12px);height:calc(100% - 12px)}
-  .dock{height:var(--dockH,31vh);overflow:auto;padding:10px 16px 12px;border-top:1px solid var(--line);background:var(--surface)}
-  .dock.fold{display:none}
+  #twin{position:absolute;left:0;top:50%;width:100%;height:auto;max-height:100%;aspect-ratio:var(--twasp,.8);transform:translateY(-50%);overflow:hidden}
+  .dock{overflow:auto;padding:10px 16px 12px;background:var(--surface)}
 }
 @media (max-width:999px){ .stagearea{display:grid;gap:12px;padding:0 16px} .dock{padding:10px 16px 20px} }
 .ptitle{margin-bottom:8px}
@@ -243,7 +247,7 @@ footer{padding:4px 22px 26px;color:var(--muted);font-size:12.5px}
 .twinfoot{display:flex;gap:12px;justify-content:space-between;flex-wrap:wrap;margin-top:6px}
 .twinfoot .meta{font:11.5px var(--mono);color:var(--muted)} .twinfoot .hint{font-size:12px}
 .dockbar{display:flex;align-items:center;gap:2px;padding:6px 12px;margin-top:10px;background:var(--card);border-top:1px solid var(--line)}
-.dockbar [role=tab]{border:0;background:transparent;font:600 13px var(--f);color:var(--muted);padding:7px 14px;border-radius:8px;cursor:pointer}
+.dockbar [role=tab]{flex:1 1 0;text-align:center;border:0;background:transparent;font:600 13px var(--f);color:var(--muted);padding:7px 14px;border-radius:8px;cursor:pointer}
 .dockbar [role=tab]:hover{background:#efeee9;color:var(--ink)}
 .dockbar [role=tab][aria-selected=true]{background:var(--ink);color:#fff}
 .dockbar [role=tab]:focus-visible,.dockfold:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
@@ -267,7 +271,15 @@ footer{padding:4px 22px 26px;color:var(--muted);font-size:12.5px}
 .notesside{display:flex;flex-direction:column;gap:8px}
 @media (max-width:700px){.dockbar{overflow-x:auto;scrollbar-width:none}.dockbar>*{flex:none}.dockmini{display:none}}
 .mixbtn{border:0;background:var(--accent);color:#fff;border-radius:99px;padding:6px 14px;font-size:13px;font-weight:700;cursor:pointer;margin-left:8px;white-space:nowrap}
-body{padding-bottom:44px}
+#tab-dat,#tab-inf,#tab-not,#tab-arc,#pane-dat,#pane-inf,#pane-not,#pane-arc,.dockmini,.dockfold,.brand small,.twin .ptitle,.twinfoot{display:none!important}
+#pane-mix .mx{position:static;transform:none;max-height:none;box-shadow:none;border:0;background:transparent;backdrop-filter:none;-webkit-backdrop-filter:none;border-radius:0;display:block}
+@media (min-width:1000px){
+  .dockbox .pane .sec{grid-template-columns:repeat(auto-fit,minmax(250px,1fr))}
+  .dockbox .proto{grid-template-columns:repeat(auto-fit,minmax(190px,1fr))}
+}
+#pane-mix .mxgrab,#pane-mix .mxhint{display:none}
+#pane-mix .mxin{overflow:visible;padding:0 0 12px}
+.dockbox{border-radius:14px}
 .recbtn{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);background:var(--card);border-radius:99px;padding:6px 14px 6px 10px;font-weight:800;font-size:13px;letter-spacing:.04em;cursor:pointer;margin-left:10px;white-space:nowrap}
 .recbtn .led{width:11px;height:11px;border-radius:50%;background:#d23b2a;box-shadow:0 0 0 2px rgba(210,59,42,.18)}
 .recbtn.on{background:#d23b2a;color:#fff;border-color:#d23b2a}.recbtn.on .led{background:#fff;animation:recblink 1s steps(2) infinite}
@@ -303,8 +315,9 @@ body{padding-bottom:44px}
   <span class="chip" id="chipAudio"><i></i><span>audio spento</span></span>
 </header>
 <main class="stagearea">
+<div class="colL">
   <section class="panel term" aria-labelledby="hTerm">
-    <div class="ptitle"><h2 id="hTerm">Visione computer</h2><span class="sub" id="srcInfo">nessuna sorgente</span><button class="tbtn" id="bTbar" aria-expanded="false" title="Mostra o nascondi i pulsanti della visione" style="margin-left:auto">Opzioni ▾</button></div>
+    <div class="ptitle"><h2 id="hTerm">Visione computer</h2><span class="sub" id="srcInfo" hidden>nessuna sorgente</span><button class="tbtn" id="bTbar" aria-expanded="false" title="Mostra o nascondi i pulsanti della visione" style="margin-left:auto">Opzioni ▾</button></div>
     <div class="tbar" id="tbar" hidden>
       <select id="selMode" class="tsel" aria-label="Cosa deve cercare la camera">
         <option value="full">Foto = foglio A4 intero (v5)</option>
@@ -343,28 +356,15 @@ body{padding-bottom:44px}
       </div>
     </div>
   </section>
-  <section class="panel twin" aria-labelledby="hTwin">
-    <div class="ptitle"><h2 id="hTwin">Prototipo in cartone</h2>
-      <div class="seg sp" role="radiogroup" aria-label="Mano">
-        <button role="radio" id="hRight" aria-checked="true">Destrimano</button>
-        <button role="radio" id="hLeft" aria-checked="false">Mancino</button>
-      </div>
-      <button class="recbtn" id="bRecTw" title="Registra il suono e salva il foglio nell'archivio"><span class="led"></span><span id="recTwTxt">REGISTRA</span></button>
-      <button class="tbtn2" id="bArcTw" title="Fogli salvati: riascolta e scarica in MP3">Archivio <b id="arcN">0</b></button>
-    </div>
-    <div id="twinWrap"><svg id="twin" role="group" aria-label="Base in cartone interattiva"></svg></div>
-    <div class="twinfoot"><span class="meta" id="twinMeta"></span><span class="hint">Comandi da questo schermo, dalla tastiera del computer o da una tastiera MIDI. L'audio esce dal computer.</span></div>
-  </section>
-</main>
-
+<div class="dockbox">
 <nav class="dockbar" role="tablist" aria-label="Pannelli">
   <button role="tab" id="tab-cmd" aria-controls="pane-cmd" aria-selected="true">Comandi</button>
   <button role="tab" id="tab-set" aria-controls="pane-set" aria-selected="false">Impostazioni</button>
+  <button role="tab" id="tab-mix" aria-controls="pane-mix" aria-selected="false">Mixer</button>
   <button role="tab" id="tab-dat" aria-controls="pane-dat" aria-selected="false">Dati</button>
   <button role="tab" id="tab-inf" aria-controls="pane-inf" aria-selected="false">Info progetto</button>
   <button role="tab" id="tab-not" aria-controls="pane-not" aria-selected="false">Appunti</button>
   <button role="tab" id="tab-arc" aria-controls="pane-arc" aria-selected="false">Archivio</button>
-  <button class="mixbtn" id="bMixer" title="Mixer, kit, accordatura e lettura (tasto M)">Mixer ▴</button>
   <span class="dockmini" id="dockMini"></span>
   <button class="dockfold" id="dockFold" aria-expanded="true" title="Riduci o apri il pannello">▾</button>
 </nav>
@@ -393,7 +393,7 @@ body{padding-bottom:44px}
         <div class="group" id="mutesD"></div>
       </div>
       <div class="card seqcard">
-        <h3>Sequenza di disegni <span class="muted" style="font-weight:500;text-transform:none;letter-spacing:0">clic = foto · tieni 2 s = cancella · tastiera Z X C V, Q</span></h3>
+        <h3>Sequenza di disegni</h3>
         <div class="seqwrap">
           <button class="btn big seqbtn" id="bSeq">▶▶ SEQUENZA<small>nessuna foto</small></button>
           <div class="seqslots" id="seqSlots"></div>
@@ -407,7 +407,7 @@ body{padding-bottom:44px}
       <div class="card">
         <h3>Suono</h3>
         <div class="stack">
-          <button class="btn" id="bMixer2" style="justify-content:center;font-weight:700">Apri mixer, kit e accordatura</button>
+          
           <div class="group scales" id="scales"></div>
           <div class="group"><span class="muted">Trasporta</span>
             <button class="btn" id="tDown" aria-label="Più basso">−</button><span class="val" id="vTr">0</span><button class="btn" id="tUp" aria-label="Più alto">+</button><button class="btn" id="tZero">0</button></div>
@@ -425,9 +425,14 @@ body{padding-bottom:44px}
       <div class="card">
         <h3>Riproduzione e registrazione</h3>
         <div class="stack">
+          <div class="group"><span class="muted">Mano</span><div class="seg" role="radiogroup" aria-label="Mano">
+            <button role="radio" id="hRight" aria-checked="true">Destrimano</button>
+            <button role="radio" id="hLeft" aria-checked="false">Mancino</button></div></div>
           <div class="group"><button class="btn" id="bMode">Giro (ripete)</button><button class="btn rec" id="bRec"><span class="led"></span>REC</button></div>
           <label class="row">Volume <input type="range" id="rVol" min="0" max="1" step="0.01" value="0.8"></label>
-          <div id="recs"><span class="muted" id="recsEmpty">Le registrazioni con il foglio sono nella scheda Archivio.</span></div>
+          <div id="recs"><span class="muted" id="recsEmpty" hidden></span></div>
+          <div class="arcbar"><b>Fogli salvati</b><span class="muted" id="arcInfo" hidden></span></div>
+          <div class="arclist" id="arcList"></div>
         </div>
       </div>
       <div class="card">
@@ -445,12 +450,9 @@ body{padding-bottom:44px}
         <label class="row">Usa una foto <input type="file" accept="image/*" id="filePhoto"></label>
         <div class="group" style="padding-top:8px"><button class="btn" id="bCam">Accendi la camera</button><button class="btn" id="bDemo">Demo senza camera</button></div>
       </div>
-      <div class="card">
-        <h3>Tastiera e Makey Makey</h3>
-        <p class="muted" style="margin:0;line-height:1.9"><kbd>Spazio</kbd> start/stop · <kbd>R</kbd> restart · <kbd>↑</kbd><kbd>↓</kbd> speed · <kbd>1</kbd>–<kbd>5</kbd> muto colori · <kbd>6</kbd>–<kbd>9</kbd> muto percussioni · <kbd>W</kbd> giro · <kbd>A</kbd> rec · <kbd>←</kbd><kbd>→</kbd> trasporta · <kbd>S</kbd> scala · <kbd>H</kbd> destrimano/mancino</p>
-      </div>
     </div>
   </div>
+  <div class="pane" id="pane-mix" role="tabpanel" aria-labelledby="tab-mix" hidden></div>
   <div class="pane term" id="pane-dat" role="tabpanel" aria-labelledby="tab-dat" hidden>
     <div class="tele" id="tele">
       <div class="cell"><div class="k">sorgente</div><div class="v" id="tSrc">—</div></div>
@@ -490,10 +492,7 @@ body{padding-bottom:44px}
         <p class="muted">Gli aggiornamenti nuovi vanno nella v2. La v1 resta come riferimento.</p></div>
     </div>
   </div>
-  <div class="pane" id="pane-arc" role="tabpanel" aria-labelledby="tab-arc" hidden>
-    <div class="arcbar"><b>Fogli salvati</b><span class="muted" id="arcInfo">Premi REGISTRA vicino al prototipo: suono e foglio finiscono qui.</span></div>
-    <div class="arclist" id="arcList"></div>
-  </div>
+  <div class="pane" id="pane-arc" role="tabpanel" aria-labelledby="tab-arc" hidden></div>
   <div class="pane" id="pane-not" role="tabpanel" aria-labelledby="tab-not" hidden>
     <div class="notes">
       <textarea id="notes" spellcheck="true" aria-label="Appunti del progetto"></textarea>
@@ -506,6 +505,16 @@ body{padding-bottom:44px}
     </div>
   </div>
 </section>
+</div>
+</div>
+  <section class="panel twin" aria-labelledby="hTwin">
+    <div class="ptitle" hidden><h2 id="hTwin">Prototipo in cartone</h2><button class="recbtn" id="bRecTw"><span class="led"></span><span id="recTwTxt">REGISTRA</span></button><button class="tbtn2" id="bArcTw">Archivio <b id="arcN">0</b></button></div>
+    <div id="twinWrap"><svg id="twin" role="group" aria-label="Base in cartone interattiva"></svg></div>
+    <div class="twinfoot" hidden><span class="meta" id="twinMeta"></span><span class="hint">Comandi da questo schermo, dalla tastiera del computer o da una tastiera MIDI. L'audio esce dal computer.</span></div>
+  </section>
+</main>
+
+
 <div id="toast" role="status"></div>
 <div id="inkModal" hidden role="dialog" aria-labelledby="inkH">
   <div class="inkcard">
@@ -2829,8 +2838,9 @@ function twHits() {
 function buildTwin() {
   var pad = 8;
   /* v6: niente pulsantiera in cartone nel gemello: mostro solo matrice e foglio (la pulsantiera sta sotto il foglio e resta fuori) */
-  var vh = Math.min(L.board.h, L.sheet.y + L.sheet.h + 18), vw = Math.max(L.board.w, L.sheet.x + L.sheet.w + 14 + 58 + 8); /* v7: + modulo sequencer a destra dell'A4 */
+  var vh = Math.min(L.board.h, L.sheet.y + L.sheet.h + 6), vw = Math.max(L.board.w, L.sheet.x + L.sheet.w + 14 + 58 + 8); /* v7: + modulo sequencer a destra dell'A4 */
   twin.setAttribute('viewBox', (-pad) + ' ' + (-pad) + ' ' + (vw + 2 * pad) + ' ' + (vh + pad));
+  document.documentElement.style.setProperty('--twasp', ((vw + 2 * pad) / (vh + pad)).toFixed(4));
   twin.innerHTML = twDefs() + twStatic() + '<g id="twDyn"></g><g id="twHead" style="display:none"><rect id="twGlow" x="0" y="0" width="10" height="10" fill="url(#twLed)"/><rect id="twCore" x="0" y="0" width="1.4" height="10" fill="#ffc21a"/></g>' + twHits() + '<g id="twSeq"></g><g id="twFinger" style="pointer-events:none"></g>';
   TWSEQ = null; if (typeof SEQ != 'undefined' && SEQ) twSeqDraw();
   updateTwin.fl = null;
@@ -3030,15 +3040,12 @@ function updateTele() {
 var NOTES_KEY = 'lettore-v2-appunti';
 var NOTES_DEFAULT = '# Appunti del progetto · lettore di disegni\n\n## Prove con i bambini\n- \n\n## Cosa funziona\n- \n\n## Cosa cambiare nel cartone\n- \n\n## Domande aperte\n- Misure della cornice più piccola\n';
 function buildDock() {
-  var tabs = ['cmd', 'set', 'dat', 'inf', 'not', 'arc'], cur = 'cmd';
-  try { cur = localStorage.getItem('lettore-v7-tab') || 'cmd'; } catch (e) {}
+  var tabs = ['cmd', 'set', 'mix'], cur = 'cmd';
   function show(t, fromClick) {
     var dk = $('dock');
-    if (fromClick && t == cur && !dk.classList.contains('fold')) { fold(true); return; }
     cur = t; fold(false);
     tabs.forEach(function (x) { $('tab-' + x).setAttribute('aria-selected', x == t); $('pane-' + x).hidden = x != t; });
-    try { localStorage.setItem('lettore-v7-tab', t); } catch (e) {}
-  }
+      }
   buildDock.show = show;
   function fold(f) { $('dock').classList.toggle('fold', f); $('dockFold').textContent = f ? '▴' : '▾'; $('dockFold').setAttribute('aria-expanded', !f); if (f) tabs.forEach(function (x) { $('tab-' + x).setAttribute('aria-selected', false); }); else $('tab-' + cur).setAttribute('aria-selected', true); }
   tabs.forEach(function (x, i) {
@@ -3134,7 +3141,7 @@ function buildUI() {
   $('bRestart').onclick = function () { initAudioSafe(); restart(); };
   $('bMode').onclick = toggleMode; $('bRec').onclick = toggleRec;
   $('bRecTw').onclick = function () { initAudioSafe(); toggleRec(); };
-  $('bArcTw').onclick = function () { if (buildDock.show) buildDock.show('arc'); };
+  $('bArcTw').onclick = function () { if (buildDock.show) buildDock.show('set'); };
   arcRender();
   $('rSpeed').min = L.speedRange[0]; $('rSpeed').max = L.speedRange[1]; S.bpm = Math.max(L.speedRange[0], Math.min(L.speedRange[1], S.bpm));
   $('rSpeed').oninput = function () { S.bpm = +this.value; renderUI(); };
@@ -3145,7 +3152,7 @@ function buildUI() {
   $('hRight').onclick = function () { setHand('right'); };
   $('hLeft').onclick = function () { setHand('left'); };
   $('rVol').value = S.volume; $('rVol').oninput = function () { S.volume = +this.value; SOUND4.setVolume(S.volume); saveTeacher(); };
-  $('bMixer').onclick = $('bMixer2').onclick = function () { SOUND4.toggle(true); };
+  
   [].forEach.call(document.querySelectorAll('#readSeg [data-read]'), function (b) { b.onclick = function () { setTuning('read', b.getAttribute('data-read')); }; });
   $('bAuto').onclick = function () { var on = S.trattoPitch != 'auto'; setTuning('trattoPitch', on ? 'auto' : 'scale'); if (on && S.read != 'tratto') setTuning('read', 'tratto'); toast(on ? 'Autotune acceso: i tratti suonano solo note giuste (per più armonia scegli un giro di accordi nel mixer)' : 'Autotune spento: il tratto scivola sulla scala'); };
   $('selSheet').value = S.sheet; $('selSheet').onchange = function () { S.sheet = this.value; saveTeacher(); };
@@ -3185,7 +3192,7 @@ function buildUI() {
     else if (k == 'ArrowDown') { S.bpm = Math.max(L.speedRange[0], S.bpm - 5); renderUI(); }
     else if (k == 'ArrowRight') $('tUp').onclick(); else if (k == 'ArrowLeft') $('tDown').onclick();
     else if (k == 's' || k == 'S') { S.scale = (S.scale + 1) % L.scales.length; saveTeacher(); renderUI(); }
-    else if (k == 'm' || k == 'M') SOUND4.toggle();
+    else if (k == 'm' || k == 'M') buildDock.show('mix');
     else if (k == 'h' || k == 'H') setHand(S.hand == 'right' ? 'left' : 'right');
     else if (k >= '1' && k <= '5') setMute('c', +k - 1, !S.muteC[+k - 1], 'tastiera');
     else if (k >= '6' && k <= '9') setMute('d', +k - 6, !S.muteD[+k - 6], 'tastiera');
@@ -3209,6 +3216,7 @@ function buildUI() {
     sonoRebuild: function () { stopSono(); },
     sonoDemo: function () { initAudioSafe(); var old = sonoB; ensureSono(); if (!sonoB) return; var N = sonoB.n, t = AC.currentTime + .02, lv = new Array(N).fill(0); [0, 2, 4].forEach(function (k) { lv[Math.min(N - 1, k + 5)] = .8; }); sonoB.set(t, lv); sonoB.set(t + 1.2, new Array(N).fill(0)); if (!S.playing) setTimeout(function () { if (!S.playing) stopSono(); }, 1600); }
   })
+  try { $('pane-mix').appendChild($('mixer')); SOUND4.toggle(true); } catch (e) {}
 }
 function listCamerasSafe() { try { listCameras(); } catch (e) {} }
 var setSrcMode = function () {};
