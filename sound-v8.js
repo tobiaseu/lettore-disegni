@@ -173,7 +173,7 @@ function applyStrip(key) {
   s.comp.threshold.value = -m.comp * 32; s.comp.ratio.value = 1 + m.comp * 7; tc(s.make.gain, 1 + m.comp * .9);
   tc(s.fader.gain, m.vol * m.vol * 1.3 * (1 - m.drive * .35)); tc(s.mute.gain, audible(key) ? 1 : 0);
   if (s.pan.pan) tc(s.pan.pan, m.pan);
-  tc(s.sr.gain, m.rev * .9); tc(s.sd.gain, m.dly * .8);
+  tc(s.sr.gain, m.rev * .9 * (DRUM.indexOf(key) >= 0 ? .4 : 1)); tc(s.sd.gain, m.dly * .8); /* v8: le percussioni mandano al riverbero il 40 % di prima (erano troppo "lontane") */
 }
 function applyMutes() { CH.forEach(function (k) { if (strips[k]) tc(strips[k].mute.gain, audible(k) ? 1 : 0); }); }
 var revKey = '';

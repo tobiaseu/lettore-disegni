@@ -50,6 +50,7 @@ main{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:16px;p
 .tbtn:hover{border-color:#3a414c}
 .tbtn.on{background:#2b3240;border-color:#55617a}
 .tsel{border:1px solid var(--termline);background:var(--term2);color:var(--termink);border-radius:8px;padding:6px 8px;font-size:13px;min-height:34px}
+.tbar[hidden]{display:none}
 .tbar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:10px}
 .tbar .lbl{font:11px var(--mono);color:var(--termmut);margin:0 2px 0 6px;text-transform:uppercase;letter-spacing:.06em}
 .stage{position:relative;border-radius:10px;overflow:hidden;background:#000;border:1px solid var(--termline)}
@@ -303,8 +304,8 @@ body{padding-bottom:44px}
 </header>
 <main class="stagearea">
   <section class="panel term" aria-labelledby="hTerm">
-    <div class="ptitle"><h2 id="hTerm">Visione computer</h2><span class="sub" id="srcInfo">nessuna sorgente</span></div>
-    <div class="tbar">
+    <div class="ptitle"><h2 id="hTerm">Visione computer</h2><span class="sub" id="srcInfo">nessuna sorgente</span><button class="tbtn" id="bTbar" aria-expanded="false" title="Mostra o nascondi i pulsanti della visione" style="margin-left:auto">Opzioni ▾</button></div>
+    <div class="tbar" id="tbar" hidden>
       <select id="selMode" class="tsel" aria-label="Cosa deve cercare la camera">
         <option value="full">Foto = foglio A4 intero (v5)</option>
         <option value="sheet">Foglio A4 + matrice (senza base)</option>
@@ -2148,7 +2149,8 @@ var RANGES = { o3: [48, 36], o2: [60, 24], o4: [36, 48] };
    basso 1a-2a-3a ottava (Do1–Do4) · chitarra e piano 3a-4a-5a (Do3–Do6) · flauto e violino 4a-5a-6a (Do4–Do7).
    Stessa altezza sul foglio = stessa nota nell'ottava: il basso suona due ottave sotto flauto e violino e un'ottava sotto chitarra e piano. */
 var INST_BASE = { flute: 60, violin: 60, piano: 48, guitar: 48, bass: 36 }; /* v8: prima nota (la più grave) di ogni strumento = Do più basso della libreria; 3 ottave in su */
-function rangeOf(n) { return S.sheet == 'inst' ? [INST_BASE[L.instruments[n.i].key], 36] : RANGES[S.sheet]; }
+var INST_SPAN = { flute: 24, violin: 36, piano: 36, guitar: 36, bass: 36 }; /* v8: il flauto copre 2 ottave (Do4–Do6), gli altri 3 */
+function rangeOf(n) { var k = L.instruments[n.i].key; return S.sheet == 'inst' ? [INST_BASE[k], INST_SPAN[k]] : RANGES[S.sheet]; }
 function rawMidi(n) {
   var r = rangeOf(n);
   if (r) {
@@ -2946,6 +2948,7 @@ function loadDemo(v, b) {
   var body = twDefs() + twStatic() + twDynamic({ ink: demoInk(), tokens: demoTokensV2(), muteC: mc, muteD: md, knob: demoB < 0 ? -20 : bpmToAngle(BEATS[demoB].bpm) });
   if (demoB >= 0) { S.bpm = BEATS[demoB].bpm; renderUI(); }
   var Sh = L.sheet, svg = S.mode == 'sheet' && S.full ? BOARD.svg('<rect x="' + Sh.x + '" y="' + Sh.y + '" width="' + Sh.w + '" height="' + Sh.h + '" fill="#fff"/>' + demoInk(), Sh.x, Sh.y, Sh.w, Sh.h, 'width="' + Sh.w * 4 + '" height="' + Sh.h * 4 + '"')
+    : S.mode == 'sheet' ? BOARD.svg(body, L.matrix.x - 14, L.matrix.y - 14, L.sheet.w + 28, L.sheet.y + L.sheet.h - L.matrix.y + 28, 'width="' + (L.sheet.w + 28) * 4 + '" height="' + (L.sheet.y + L.sheet.h - L.matrix.y + 28) * 4 + '"') /* v8: solo matrice + foglio, più grandi: niente pulsanti, manopola e moduli a lato */
     : BOARD.svg(body, -20, -20, L.board.w + 40, L.board.h + 40, 'width="' + (L.board.w + 40) * 2.2 + '" height="' + (L.board.h + 40) * 2.2 + '"');
   svg = svg.replace('<svg ', '<svg style="background:' + (S.mode == 'sheet' && S.full ? '#fff' : S.mode == 'sheet' ? '#4a4741' : '#a9a59c') + '" ');
   var im = new Image();
@@ -3158,6 +3161,17 @@ function buildUI() {
   $('bDemo').onclick = function () { initAudioSafe(); demoPick(); };
   $('goDemo').onclick = function () { initAudioSafe(); demoPick(); };
   $('goPhoto').onchange = function () { if (this.files[0]) { initAudioSafe(); loadPhoto(this.files[0]); srcLabel = this.files[0].name; hideStart(); } };
+  /* v8: la barra spaziatrice fa SOLO start/stop, ovunque sia il focus (anche su un pulsante, un menu o uno slider), tranne quando si scrive in un campo di testo */
+  function spaceKey(e) {
+    if (e.key != ' ' && e.code != 'Space') return false;
+    if (e.metaKey || e.ctrlKey || e.altKey) return false;
+    var t = e.target, tag = t && t.tagName;
+    if (tag == 'TEXTAREA' || (t && t.isContentEditable) || (tag == 'INPUT' && /^(text|search|number|email|url|tel|password)$/i.test(t.type || 'text'))) return false;
+    return true;
+  }
+  (function () { var tb = $('tbar'), bt = $('bTbar'); function set(open) { tb.hidden = !open; bt.setAttribute('aria-expanded', open); bt.textContent = open ? 'Opzioni ▴' : 'Opzioni ▾'; try { localStorage.setItem('lettore-v8-opzioni', open ? '1' : '0'); } catch (e) {} } var o = false; try { o = localStorage.getItem('lettore-v8-opzioni') == '1'; } catch (e) {} set(o); bt.onclick = function () { set(tb.hidden); }; })();  /* v8: pulsanti della visione nascosti di default: più spazio per foglio e matrice */
+  window.addEventListener('keydown', function (e) { if (!spaceKey(e)) return; e.preventDefault(); e.stopPropagation(); if (!e.repeat) { initAudioSafe(); togglePlay(); } }, true);
+  window.addEventListener('keyup', function (e) { if (spaceKey(e)) { e.preventDefault(); e.stopPropagation(); } }, true); /* il clic di un pulsante col focus parte al rilascio: lo blocco */
   document.addEventListener('keydown', function (e) {
     if (e.target.tagName == 'INPUT' || e.target.tagName == 'SELECT' || e.target.tagName == 'TEXTAREA' || e.metaKey || e.ctrlKey || e.altKey) return;
     if ((e.key == ' ' || e.key == 'Enter') && e.target.tagName == 'BUTTON') return;
