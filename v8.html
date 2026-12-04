@@ -106,7 +106,7 @@ main{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:16px;p
 /* ---------- gemello in cartone ---------- */
 .twin{background:#1d1d20;border:1px solid #2b2b2f;padding:6px}
 #twinWrap,#twin{background:#1d1d20}
-.twin .ptitle h2{color:#3d3b36}
+.twin .ptitle h2{color:#e6e6ea}
 .twin .meta{font:12px var(--mono);color:var(--muted)}
 #twinWrap{background:#e4e3df;border-radius:10px;padding:6px;box-shadow:inset 0 0 0 1px rgba(0,0,0,.05)}
 #twin{display:block;width:100%;height:auto;touch-action:none;user-select:none;-webkit-user-select:none}
@@ -280,7 +280,7 @@ footer{padding:4px 22px 26px;color:var(--muted);font-size:12.5px}
 .notesside{display:flex;flex-direction:column;gap:8px}
 @media (max-width:700px){.dockbar{overflow-x:auto;scrollbar-width:none}.dockbar>*{flex:none}.dockmini{display:none}}
 .mixbtn{border:0;background:var(--accent);color:#fff;border-radius:99px;padding:6px 14px;font-size:13px;font-weight:700;cursor:pointer;margin-left:8px;white-space:nowrap}
-#tab-dat,#tab-inf,#tab-not,#tab-arc,#pane-dat,#pane-inf,#pane-not,#pane-arc,.dockmini,.dockfold,.brand small,.twin .ptitle,.twinfoot{display:none!important}
+#tab-dat,#tab-inf,#tab-not,#tab-arc,#pane-dat,#pane-inf,#pane-not,#pane-arc,.dockmini,.dockfold,.brand small,.twinfoot{display:none!important}
 #pane-mix .mx{position:static;transform:none;max-height:none;box-shadow:none;border:0;background:transparent;backdrop-filter:none;-webkit-backdrop-filter:none;border-radius:0;display:block}
 @media (min-width:1000px){
   /* v8: i settaggi scorrono verso sinistra in una sola riga ad altezza fissa; ogni scheda ha la sua altezza piena e, se serve, scorre dentro */
@@ -413,6 +413,7 @@ input[type=range]::-moz-range-thumb,.mxs input[type=range]::-moz-range-thumb{wid
 :root[data-theme="dark"] input[type=range]::-webkit-slider-runnable-track,:root[data-theme="dark"] .mxs input[type=range]::-webkit-slider-runnable-track{background:#5a5a60!important}
 :root[data-theme="dark"] input[type=range]::-moz-range-track,:root[data-theme="dark"] .mxs input[type=range]::-moz-range-track{background:#5a5a60!important}
 .mxs.vfader input[type=range]::-webkit-slider-thumb{background:var(--accent)!important}
+#bRecTw,#bArcTw{display:none!important}
 </style>
 </head>
 <body>
@@ -430,7 +431,7 @@ input[type=range]::-moz-range-thumb,.mxs input[type=range]::-moz-range-thumb{wid
 <main class="stagearea">
 <div class="colL">
   <section class="panel term" aria-labelledby="hTerm">
-    <div class="ptitle"><h2 id="hTerm">Visione computer</h2><span class="sub" id="srcInfo" hidden>nessuna sorgente</span><button class="tbtn" id="bTbar" aria-expanded="false" title="Mostra o nascondi i pulsanti della visione" style="margin-left:auto">Opzioni ▾</button></div>
+    <div class="ptitle"><h2 id="hTerm">Computer vision</h2><span class="sub" id="srcInfo" hidden>nessuna sorgente</span><button class="tbtn" id="bTbar" aria-expanded="false" title="Mostra o nascondi i pulsanti della visione" style="margin-left:auto">Opzioni ▾</button></div>
     <div class="tbar" id="tbar" hidden>
       <select id="selMode" class="tsel" aria-label="Cosa deve cercare la camera">
         <option value="full">Foto = foglio A4 intero (v5)</option>
@@ -623,7 +624,7 @@ input[type=range]::-moz-range-thumb,.mxs input[type=range]::-moz-range-thumb{wid
 </div>
   <div class="vsplit" id="vsplit" role="separator" aria-orientation="vertical" title="Trascina per cambiare la larghezza (doppio clic = ripristina)"></div>
   <section class="panel twin" aria-labelledby="hTwin">
-    <div class="ptitle" hidden><h2 id="hTwin">Prototipo in cartone</h2><button class="recbtn" id="bRecTw"><span class="led"></span><span id="recTwTxt">REGISTRA</span></button><button class="tbtn2" id="bArcTw">Archivio <b id="arcN">0</b></button></div>
+    <div class="ptitle"><h2 id="hTwin">Simulator</h2><button class="recbtn" id="bRecTw" hidden><span class="led"></span><span id="recTwTxt">REGISTRA</span></button><button class="tbtn2" id="bArcTw" hidden>Archivio <b id="arcN">0</b></button></div>
     <div id="twinWrap"><svg id="twin" role="group" aria-label="Base in cartone interattiva"></svg>
       <div id="preBar" hidden title="Disegna sul foglio · clicca la matrice per cambiare il ritmo · START per ascoltare" role="group" aria-label="Preset no camera: strumenti di disegno">
         <div class="prow"><button id="preList" type="button" data-ic="back" title="Torna all'elenco dei preset">Preset</button><input id="preName" maxlength="28" aria-label="Nome del preset" placeholder="Nome del preset"><button id="preSave" class="prim" type="button">Salva preset</button><button id="preClose" type="button" aria-label="Chiudi il preset" title="Chiudi">×</button></div>
@@ -878,10 +879,10 @@ function setZoom(v) {
   tr.applyConstraints({ advanced: [{ zoom: +v }] }).catch(function () { toast('Zoom non disponibile'); });
 }
 function useImage(im) { stopStream(); stillImage = im; source = 'image'; H = null; findSheet(); lastDetect = 0; }
-function loadPhoto(file) {
+function loadPhoto(file, cb) {
   setSrcMode(true);
   var url = URL.createObjectURL(file), im = new Image();
-  im.onload = function () { useImage(im); toast('Foto caricata'); };
+  im.onload = function () { useImage(im); toast('Foto caricata'); if (cb) cb(); };
   im.src = url;
 }
 function loadDemoV1() {
@@ -3335,7 +3336,13 @@ function dpFill() {
   $('dpSheets').innerHTML = '<div class="dpw"><button class="dpc dpnew" data-new="1"><span class="dpplus" aria-hidden="true">+</span><b>Nuovo foglio bianco</b><small>parti da un A4 vuoto e da un beat</small></button></div>' +
     PRE.list.map(function (d) { return '<div class="dpw"><button class="dpc" data-pid="' + esc(d.id) + '"><img alt="" src="' + preThumb(d) + '"><b>' + esc(d.name) + '</b><small>' + d.bpm + ' bpm · ' + d.strokes.length + ' tratti</small></button><button class="dpdel" data-del="' + esc(d.id) + '" aria-label="Elimina il preset ' + esc(d.name) + '" title="Elimina">×</button></div>'; }).join('');
 }
-function demoPick() {
+var dpPhoto = false;
+function dpApplyPhoto(idx) {
+  var b = idx >= 0 ? BEATS[idx] : null; preSetGrid(b ? b.m.map(function (r) { return r.join(''); }) : null);
+  if (b) S.bpm = b.bpm; $('demoPick').hidden = true; dpPhoto = false; renderUI(); toast(b ? 'Matrice «' + b.name + '» sulla foto' : 'Foto senza percussioni'); logEvent('foto con matrice: ' + (b ? b.name : 'nessuna'));
+}
+function demoPick(photo) {
+  dpPhoto = photo === true;
   if (!dpBuilt) {
     dpBuilt = true;
     $('dpBeats').innerHTML = BEATS.map(function (d, i) { return '<button class="dpc" data-db="' + i + '"><img alt="" src="' + dpBeatThumb(d.m) + '"><b>' + (i + 1) + ' · ' + d.name + ' · ' + d.bpm + ' bpm</b><small>' + d.info + '</small></button>'; }).join('');
@@ -3345,13 +3352,17 @@ function demoPick() {
       if (nw) { $('dpStep1').hidden = true; $('dpStep2').hidden = false; return; }
       if (pb) { var q = PRE.list.find(function (x) { return x.id == pb.dataset.pid; }); if (q) { $('demoPick').hidden = true; preStart(q); } }
     };
-    $('dpBeats').onclick = function (e) { var b = e.target.closest('[data-db]'); if (b) { $('demoPick').hidden = true; preNew(+b.dataset.db); } };
-    $('dpNone').onclick = function () { $('demoPick').hidden = true; preNew(-1); };
+    $('dpBeats').onclick = function (e) { var b = e.target.closest('[data-db]'); if (b) { if (dpPhoto) return dpApplyPhoto(+b.dataset.db); $('demoPick').hidden = true; preNew(+b.dataset.db); } };
+    $('dpNone').onclick = function () { if (dpPhoto) return dpApplyPhoto(-1); $('demoPick').hidden = true; preNew(-1); };
     $('dpBack').onclick = function () { $('dpStep2').hidden = true; $('dpStep1').hidden = false; };
     $('dpClose').onclick = function () { $('demoPick').hidden = true; };
     $('demoPick').onclick = function (e) { if (e.target == this) this.hidden = true; };
   }
-  dpFill(); $('dpStep1').hidden = false; $('dpStep2').hidden = true; $('demoPick').hidden = false;
+  dpFill();
+  $('dpStep1').hidden = dpPhoto; $('dpStep2').hidden = !dpPhoto; $('dpBack').hidden = dpPhoto;
+  $('dpTitle2').textContent = dpPhoto ? 'Scegli la matrice per la foto' : 'Nuovo foglio bianco';
+  $('dpHint2').textContent = dpPhoto ? 'Il ritmo da suonare insieme al disegno della foto (poi lo puoi cambiare nella matrice)' : 'Scegli il beat di partenza (poi puoi cambiarlo nella matrice)';
+  $('demoPick').hidden = false;
 }
 
 /* ---------------- telemetria ---------------- */
@@ -3524,13 +3535,13 @@ function buildUI() {
   $('selCam').onfocus = listCamerasSafe;
   $('rZoom').oninput = function () { setZoom(this.value); };
   $('selCam').onchange = function () { userPickedCam = true; startCamera(this.value).then(function () { srcLabel = ''; hideStart(); }).catch(explainCameraError); };
-  $('filePhoto').onchange = function () { if (this.files[0]) { initAudioSafe(); loadPhoto(this.files[0]); srcLabel = this.files[0].name; hideStart(); } };
+  $('filePhoto').onchange = function () { if (this.files[0]) { initAudioSafe(); S.patOverride = false; loadPhoto(this.files[0], function () { demoPick(true); }); srcLabel = this.files[0].name; hideStart(); this.value = ''; } };
   $('bCal').onclick = function () { padState = {}; knobState = {}; ctlRef = {}; resetCtlTrack(); railState = {}; toast('Pulsanti ricalibrati: tieni le mani lontane per un secondo'); };
   $('bCam').onclick = askCamera;
   $('goCam').onclick = askCamera;
   $('bDemo').onclick = function () { initAudioSafe(); demoPick(); };
   $('goDemo').onclick = function () { initAudioSafe(); demoPick(); };
-  $('goPhoto').onchange = function () { if (this.files[0]) { initAudioSafe(); loadPhoto(this.files[0]); srcLabel = this.files[0].name; hideStart(); } };
+  $('goPhoto').onchange = function () { if (this.files[0]) { initAudioSafe(); S.patOverride = false; loadPhoto(this.files[0], function () { demoPick(true); }); srcLabel = this.files[0].name; hideStart(); this.value = ''; } };
   /* v8: la barra spaziatrice fa SOLO start/stop, ovunque sia il focus (anche su un pulsante, un menu o uno slider), tranne quando si scrive in un campo di testo */
   function spaceKey(e) {
     if (e.key != ' ' && e.code != 'Space') return false;
@@ -4945,7 +4956,7 @@ window.LETTORE = { S: S, committed: committed, get fine() { return { cls: fineCl
     </div>
     <div id="dpStep2" hidden>
       <h3 id="dpTitle2">Nuovo foglio bianco</h3>
-      <h4>Scegli il beat di partenza (poi puoi cambiarlo nella matrice)</h4>
+      <h4 id="dpHint2">Scegli il beat di partenza (poi puoi cambiarlo nella matrice)</h4>
       <div class="dpgrid dpb" id="dpBeats"></div>
       <div class="dpgo"><button class="dpback" id="dpBack">← Indietro</button><button class="dpback" id="dpNone">Senza percussioni</button></div>
     </div>
