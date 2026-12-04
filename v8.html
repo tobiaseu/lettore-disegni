@@ -442,6 +442,10 @@ button,.btn,.tbtn,.homebtn,.seg a,label.tbtn{transition:background-color .12s,tr
 .anim{display:block;background:currentColor;-webkit-mask:var(--m) center/contain no-repeat;mask:var(--m) center/contain no-repeat}
 .anim.turtle{--m:url(tartaruga.png);width:54px;height:32px}.anim.hare{--m:url(lepre.png);width:40px;height:35px}
 .spends{color:var(--ink)}
+/* parte a sinistra del cursore campita di grigio (poco più scuro del cursore) */
+:root{--fill:#b0b0b8}
+input[type=range]::-webkit-slider-runnable-track,.mxs input[type=range]::-webkit-slider-runnable-track,:root[data-theme="dark"] input[type=range]::-webkit-slider-runnable-track,:root[data-theme="dark"] .mxs input[type=range]::-webkit-slider-runnable-track{background:linear-gradient(90deg,var(--fill) calc(13px + (100% - 26px) * var(--p,0)),transparent calc(13px + (100% - 26px) * var(--p,0)))!important}
+input[type=range]::-moz-range-progress{height:11px;border-radius:99px 0 0 99px;background:var(--fill)}
 </style>
 </head>
 <body>
@@ -5004,5 +5008,15 @@ window.LETTORE = { S: S, committed: committed, get fine() { return { cls: fineCl
     </div>
   </div>
 </div>
+<script>
+/* aggiorna --p (0..1) di ogni slider: serve a campire di grigio la parte a sinistra del cursore */
+(function () {
+  function upd(el) { var mn = +el.min || 0, mx = el.max === '' ? 100 : +el.max, p = mx > mn ? (+el.value - mn) / (mx - mn) : 0; p = Math.max(0, Math.min(1, p)); if (el._p !== p) { el._p = p; el.style.setProperty('--p', p); } }
+  function all() { var l = document.querySelectorAll('input[type=range]'); for (var i = 0; i < l.length; i++) upd(l[i]); }
+  document.addEventListener('input', function (e) { if (e.target && e.target.type == 'range') upd(e.target); }, true);
+  document.addEventListener('change', function (e) { if (e.target && e.target.type == 'range') upd(e.target); }, true);
+  setInterval(all, 150); window.addEventListener('load', all); all();
+})();
+</script>
 </body>
 </html>
