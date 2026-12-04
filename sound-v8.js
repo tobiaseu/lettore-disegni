@@ -225,7 +225,7 @@ function smpLoad() {
     SMP.man = man; var jobs = [];
     ['piano', 'guitar', 'flute', 'violin', 'bass'].forEach(function (k) {
       var d = man.inst[k]; if (!d) return;
-      ['oneshot', 'sustain'].forEach(function (t) { if (!(SMP.bank[k] && SMP.bank[k][t])) jobs.push([k, t, d, d[t]]); });
+      ['oneshot', 'sustain', 'q14', 'q12', 'q34'].forEach(function (t) { if (d[t] && !(SMP.bank[k] && SMP.bank[k][t])) jobs.push([k, t, d, d[t]]); });
     });
     if (man.drums && !SMP.drums) jobs.push(['drums', 'drums', null, man.drums]);   /* le 4 percussioni: un solo file */
     SMP.total = jobs.length; SMP.done = 0;
@@ -257,9 +257,10 @@ function smpPlay(key, m, t, dur, opt, P, s) {
   var bank = SMP.bank[key]; if (!SMP.on || !bank || !SMP.man) return false;
   var mm = m + 12 * P.oct, base = Math.max(bank.lo, Math.min(bank.hi, Math.round(mm)));
   if (Math.abs(mm - base) > 12.5) return false;                     /* troppo fuori estensione: meglio il vecchio sintetizzatore */
-  var kind = dur > SMP.SHORT ? 'sustain' : 'oneshot', set = bank[kind] || bank[kind == 'sustain' ? 'oneshot' : 'sustain'];
+  /* v8: note corte -> varianti ritagliate con la coda già chiusa (1/4, 1/2, 3/4 di quarto di foglio a 90 bpm = 0,17 / 0,33 / 0,50 s); più lunghe -> Sustain */
+  var kind = dur <= .5 && bank.q14 ? (dur <= .167 ? 'q14' : dur <= .333 ? 'q12' : 'q34') : dur > SMP.SHORT ? 'sustain' : 'oneshot', set = bank[kind] || bank[dur > SMP.SHORT ? 'sustain' : 'oneshot'] || bank.oneshot || bank.sustain;
   var seg = set && set.n[base]; if (!seg) return false;
-  var sr = SMP.man.sr, vel = opt.vel == null ? 1 : opt.vel, R = Math.max(.02, P.r), loop = seg.length > 2, hold = t + Math.max(dur, .02);
+  var sr = SMP.man.sr, vel = opt.vel == null ? 1 : opt.vel, R = Math.max(.02, P.r), loop = seg.length > 2 && kind == 'sustain', hold = t + Math.max(dur, .02);
   var rate0 = Math.pow(2, (mm - base) / 12), peak = P.lvl * (SMP.trim[key] || 1) * vel;
   var end = hold + R * 4 + .05; if (!loop) end = Math.min(end, t + seg[1] / sr / rate0 + .05);
   var from = lastMidi[key]; lastMidi[key] = m;
