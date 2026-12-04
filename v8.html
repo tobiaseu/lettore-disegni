@@ -418,15 +418,15 @@ input[type=range]::-moz-range-thumb,.mxs input[type=range]::-moz-range-thumb{wid
 .tbtns{display:grid;grid-template-columns:1fr;gap:10px}
 .tbtns .big{min-width:0;min-height:66px;font-size:21px;width:100%;display:flex;flex-direction:row;align-items:center;justify-content:center;gap:8px;white-space:nowrap;padding:0 6px}
 .bpmbig{display:flex;align-items:baseline;justify-content:center;gap:8px;margin:16px 0 4px}
-.bpmbig b{font:800 56px/1 var(--mono);letter-spacing:-.02em}.bpmbig span{font-size:16px;font-weight:700;color:var(--muted)}
+.bpmbig b{font:800 36px/1 var(--mono);letter-spacing:-.02em}.bpmbig span{font-size:16px;font-weight:700;color:var(--muted)}
 #rSpeed.rbig{display:block;width:100%;flex:none}
 .spends{display:flex;justify-content:space-between;color:var(--muted);margin-top:4px}.spends .ic{display:block}
 /* slider: capsula con bordo + cerchio bersaglio per regolare */
 input[type=range],.mxs input[type=range]{height:40px!important;min-height:40px}
 input[type=range]::-webkit-slider-runnable-track,.mxs input[type=range]::-webkit-slider-runnable-track{box-sizing:border-box;height:16px!important;border:2.5px solid var(--ink)!important;border-radius:99px!important;background:transparent!important}
 input[type=range]::-moz-range-track,.mxs input[type=range]::-moz-range-track{box-sizing:border-box;height:16px!important;border:2.5px solid var(--ink)!important;border-radius:99px!important;background:transparent!important}
-input[type=range]::-webkit-slider-thumb,.mxs input[type=range]::-webkit-slider-thumb,.mxs.vfader input[type=range]::-webkit-slider-thumb{width:30px!important;height:30px!important;margin-top:-9px!important;border:0!important;border-radius:50%!important;box-shadow:none!important;background:radial-gradient(circle,var(--ink) 0 27%,transparent 28% 48%,var(--ink) 49% 100%)!important}
-input[type=range]::-moz-range-thumb,.mxs input[type=range]::-moz-range-thumb,.mxs.vfader input[type=range]::-moz-range-thumb{width:30px!important;height:30px!important;border:0!important;border-radius:50%!important;box-sizing:border-box;background:radial-gradient(circle,var(--ink) 0 27%,transparent 28% 48%,var(--ink) 49% 100%)!important}
+input[type=range]::-webkit-slider-thumb,.mxs input[type=range]::-webkit-slider-thumb,.mxs.vfader input[type=range]::-webkit-slider-thumb{-webkit-appearance:none!important;box-sizing:border-box!important;width:26px!important;height:26px!important;margin-top:-7.5px!important;border:1.5px solid #7d7d85!important;border-radius:50%!important;background:#e3e3e8!important;box-shadow:0 1px 2px rgba(0,0,0,.2)!important}
+input[type=range]::-moz-range-thumb,.mxs input[type=range]::-moz-range-thumb,.mxs.vfader input[type=range]::-moz-range-thumb{width:26px!important;height:26px!important;box-sizing:border-box!important;border:1.5px solid #7d7d85!important;border-radius:50%!important;background:#e3e3e8!important}
 :root[data-theme="dark"] input[type=range]::-webkit-slider-runnable-track,:root[data-theme="dark"] .mxs input[type=range]::-webkit-slider-runnable-track{background:transparent!important}
 :root[data-theme="dark"] input[type=range]::-moz-range-track,:root[data-theme="dark"] .mxs input[type=range]::-moz-range-track{background:transparent!important}
 /* freccia indietro sotto Computer vision */
@@ -439,6 +439,9 @@ button,.btn,.tbtn,.homebtn,.seg a,label.tbtn{transition:background-color .12s,tr
   :root:root:root :is(button,label.tbtn,a.homebtn,.seg a):not(:disabled,[aria-disabled=true]):hover{background-image:linear-gradient(rgba(128,128,128,.22),rgba(128,128,128,.22))!important}
 }
 :root:root:root :is(button,label.tbtn,a.homebtn,.seg a):not(:disabled,[aria-disabled=true]):active{background-image:linear-gradient(rgba(0,0,0,.32),rgba(0,0,0,.32))!important;transform:scale(.97)}
+.anim{display:block;background:currentColor;-webkit-mask:var(--m) center/contain no-repeat;mask:var(--m) center/contain no-repeat}
+.anim.turtle{--m:url(tartaruga.png);width:54px;height:32px}.anim.hare{--m:url(lepre.png);width:40px;height:35px}
+.spends{color:var(--ink)}
 </style>
 </head>
 <body>
@@ -520,7 +523,7 @@ button,.btn,.tbtn,.homebtn,.seg a,label.tbtn{transition:background-color .12s,tr
         </div>
         <div class="bpmbig"><b id="vSpeed">90</b><span>BPM</span></div>
         <input type="range" id="rSpeed" class="rbig" min="60" max="240" step="5" value="90" aria-label="Tempo (60–240 bpm, a scatti da 5)">
-        <div class="spends"><span id="icTurtle" title="Lento"></span><span id="icHare" title="Veloce"></span></div>
+        <div class="spends"><span class="anim turtle" id="icTurtle" role="img" aria-label="Lento" title="Lento"></span><span class="anim hare" id="icHare" role="img" aria-label="Veloce" title="Veloce"></span></div>
       </div>
       <div class="card">
         <h3>Muto colori</h3>
@@ -3540,7 +3543,6 @@ function buildUI() {
   $('bArcTw').onclick = function () { if (buildDock.show) buildDock.show('set'); };
   arcRender();
   $('rSpeed').min = L.speedRange[0]; $('rSpeed').max = L.speedRange[1]; S.bpm = Math.max(L.speedRange[0], Math.min(L.speedRange[1], S.bpm));
-  $('icTurtle').innerHTML = icon('turtle', 40); $('icHare').innerHTML = icon('hare', 40);
   $('rSpeed').oninput = function () { S.bpm = +this.value; renderUI(); };
   $('rSpeed').onchange = function () { logEvent('SPEED ' + S.bpm + ' bpm · schermo'); };
   $('tDown').onclick = function () { S.transpose = Math.max(-L.transposeRange, S.transpose - 1); renderUI(); };
