@@ -596,6 +596,7 @@ input[type=range]::-moz-range-progress{height:11px;border-radius:99px 0 0 99px;b
         <h3>Lettura</h3>
         <label class="row" hidden>Leggi comandi e muti dal cartone <input type="checkbox" id="cCamCtl"></label>
         <label class="row">Sensibilità colori <input type="range" id="rSens" min="-1" max="1" step="0.1" value="0"></label>
+        <label class="row"><span>Correzione luce gialla</span><input type="checkbox" id="cWarm" checked></label>
         <label class="row">Congela la lettura <input type="checkbox" id="cFreeze"></label>
         <div class="group" style="padding-top:8px" hidden><button class="btn" id="bCal">Ricalibra pulsanti</button></div>
       </div>
@@ -765,11 +766,11 @@ var $ = function (id) { return document.getElementById(id); };
 var S = {
   playing: false, loop: true, rec: false, bpm: 90, transpose: 0, scale: 0,
   muteC: new Array(NI).fill(false), muteD: new Array(ND).fill(false),
-  volume: 0.8, sheet: 'inst', camCtl: true, mode: 'sheet', full: true, sens: 0, freeze: false, debug: false, hand: 'right', glide: true, lay: { zones: true, notes: true },
+  volume: 0.8, sheet: 'inst', camCtl: true, mode: 'sheet', full: true, sens: 0, warm: true, freeze: false, debug: false, hand: 'right', glide: true, lay: { zones: true, notes: true },
   key: 0, map: 'bands', prog: 0, follow: 'off', bassRoot: false, read: 'note', trattoPitch: 'auto', div: 1, swing: 0, patOverride: false
 };
 var TUNE_KEYS = ['key', 'scale', 'map', 'prog', 'follow', 'bassRoot', 'read', 'trattoPitch', 'div', 'swing', 'bpm', 'transpose'];
-try { var saved = JSON.parse(localStorage.getItem('lettore-v7') || localStorage.getItem('lettore-v6-inkody') || '{}'); ['volume', 'sheet', 'camCtl', 'sens', 'mode', 'full', 'hand', 'glide'].concat(TUNE_KEYS).forEach(function (k) { if (k in saved) S[k] = saved[k]; }); if (!saved.sv) S.sheet = 'inst'; if (!(saved.sv >= 3)) S.mode = 'sheet'; if (!(saved.sv >= 4)) S.trattoPitch = 'auto'; if (saved.ctl) S.ctl = saved.ctl; /* 25 Nov: di default fogli su base di cartone con angoli neri, niente marker */ } catch (e) {}
+try { var saved = JSON.parse(localStorage.getItem('lettore-v7') || localStorage.getItem('lettore-v6-inkody') || '{}'); ['volume', 'sheet', 'camCtl', 'sens', 'warm', 'mode', 'full', 'hand', 'glide'].concat(TUNE_KEYS).forEach(function (k) { if (k in saved) S[k] = saved[k]; }); if (!saved.sv) S.sheet = 'inst'; if (!(saved.sv >= 3)) S.mode = 'sheet'; if (!(saved.sv >= 4)) S.trattoPitch = 'auto'; if (saved.ctl) S.ctl = saved.ctl; /* 25 Nov: di default fogli su base di cartone con angoli neri, niente marker */ } catch (e) {}
 S.scale = 0; /* all'apertura del sito la modalità suono è sempre Sole */
 S.camCtl = false; /* v6: niente lettura della pulsantiera (start/stop/velocità) dalla camera: si comanda da Inkody o dallo schermo */
 L = LV2(S.hand);
@@ -790,7 +791,7 @@ var PROGS = [
   { name: 'Lo-fi hip hop · IVmaj7 – iii7 – vi7 – Imaj7', ch: [[5, 'M7'], [4, 'm7'], [9, 'm7'], [0, 'M7']] },
   { name: 'Blues · I7 – IV7 – I7 – V7', ch: [[0, '7'], [5, '7'], [0, '7'], [7, '7']] }
 ];
-function saveTeacher() { try { var o = { sv: 4, ctl: S.ctl || null, volume: S.volume, sheet: S.sheet, camCtl: S.camCtl, sens: S.sens, mode: S.mode, full: S.full, hand: S.hand, glide: S.glide }; TUNE_KEYS.forEach(function (k) { o[k] = S[k]; }); localStorage.setItem('lettore-v7', JSON.stringify(o)); } catch (e) {} }
+function saveTeacher() { try { var o = { sv: 4, ctl: S.ctl || null, volume: S.volume, sheet: S.sheet, camCtl: S.camCtl, sens: S.sens, warm: S.warm, mode: S.mode, full: S.full, hand: S.hand, glide: S.glide }; TUNE_KEYS.forEach(function (k) { o[k] = S[k]; }); localStorage.setItem('lettore-v7', JSON.stringify(o)); } catch (e) {} }
 
 var committed = [], pending = [];
 /* v7: lo scheduler e il gemello leggono da PLAY (dal vivo, oppure lo slot della sequenza: vedi SEQ più sotto) */
@@ -885,7 +886,7 @@ function startCamera(deviceId) {
     if (e && (e.name == 'OverconstrainedError' || e.name == 'ConstraintNotSatisfiedError' || e.name == 'TypeError')) return open(deviceId ? { deviceId: deviceId } : { facingMode: 'environment' }).catch(function () { return open(true); });
     throw e;
   }).then(function (st) {
-    stream = st; video.srcObject = st; source = 'cam'; H = null; findSheet(); srcLabel = ''; logEvent('camera accesa');
+    stream = st; video.srcObject = st; source = 'cam'; warmGain = null; wbPrevOk = false; H = null; findSheet(); srcLabel = ''; logEvent('camera accesa');
     return video.play().catch(function () {}).then(function () { listCameras(); checkTorch(); });
   });
 }
@@ -920,7 +921,7 @@ function setZoom(v) {
   $('vZoom').textContent = (+v).toFixed(1) + '×';
   tr.applyConstraints({ advanced: [{ zoom: +v }] }).catch(function () { toast('Zoom non disponibile'); });
 }
-function useImage(im) { stopStream(); stillImage = im; source = 'image'; H = null; findSheet(); lastDetect = 0; }
+function useImage(im) { warmGain = null; wbPrevOk = false; stopStream(); stillImage = im; source = 'image'; H = null; findSheet(); lastDetect = 0; }
 function loadPhoto(file, cb) {
   setSrcMode(true);
   var url = URL.createObjectURL(file), im = new Image();
@@ -934,6 +935,46 @@ function loadDemoV1() {
   im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
 }
 
+/* ---------------- correzione luce gialla ----------------
+   La carta sotto una lampada calda non è (255,255,255) ma per esempio (245,215,150): rossa e verde alte, blu bassa. Tutto il resto del
+   programma ragiona con "carta = chiara e SENZA colore" (saturazione < 0,13-0,16): sotto luce calda la carta ha saturazione 0,3-0,4 e
+   non viene più riconosciuta. Qui misuro il colore dei pixel più chiari (= la carta), ricavo un guadagno per canale che li riporta
+   grigi e lo applico a tutta l'immagine. Il guadagno è mediato nel tempo: la camera cambia da sola bilanciamento e esposizione
+   quando entra una mano, e senza media i colori "ballano". */
+var warmGain = null, warmInfo = null;
+function warmFix(im) {
+  var d = im.data, W = im.width, Hh = im.height, st = Math.max(2, Math.round(Math.sqrt(W * Hh / 20000))), hl = new Uint32Array(256), cnt = 0, x, y, i;
+  for (y = 0; y < Hh; y += st) for (x = 0; x < W; x += st) { i = (y * W + x) * 4; hl[(d[i] * .3 + d[i + 1] * .59 + d[i + 2] * .11) | 0]++; cnt++; }
+  /* la carta è la parte più chiara: prendo il 6% più luminoso, tolto un 1% di riflessi e lampade */
+  var acc = 0, lo = 255, hi = 255, b;
+  for (b = 255; b >= 0; b--) { acc += hl[b]; if (acc >= cnt * .01 && hi == 255) hi = b; if (acc >= cnt * .07) { lo = b; break; } }
+  var sr = 0, sg = 0, sb = 0, n = 0;
+  for (y = 0; y < Hh; y += st) for (x = 0; x < W; x += st) { i = (y * W + x) * 4; var l = (d[i] * .3 + d[i + 1] * .59 + d[i + 2] * .11) | 0;
+    if (l >= lo && l <= hi && d[i] < 250 && d[i + 1] < 250 && d[i + 2] < 250) { sr += d[i]; sg += d[i + 1]; sb += d[i + 2]; n++; } }
+  if (n < 40 || lo < 70) { warmInfo = null; return false; } /* niente carta chiara in vista: non tocco nulla */
+  var m = [sr / n, sg / n, sb / n], mx = Math.max(m[0], m[1], m[2]), g = [mx / m[0], mx / m[1], mx / m[2]];
+  g = g.map(function (v) { return Math.min(3.4, v); });
+  if (warmGain && source == 'cam') warmGain = warmGain.map(function (v, k) { return v + (g[k] - v) * .12; }); else warmGain = g;
+  warmInfo = { m: m.map(Math.round), g: warmGain.map(function (v) { return +v.toFixed(2); }), cast: Math.round((1 - Math.min(m[0], m[1], m[2]) / mx) * 100) };
+  var G = warmGain;
+  if (Math.max(G[0], G[1], G[2]) < 1.03) return false; /* luce già neutra */
+  var lut = [new Uint8ClampedArray(256), new Uint8ClampedArray(256), new Uint8ClampedArray(256)], k;
+  for (k = 0; k < 3; k++) for (b = 0; b < 256; b++) lut[k][b] = b * G[k] + .5;
+  var L0 = lut[0], L1 = lut[1], L2 = lut[2], len = d.length;
+  for (i = 0; i < len; i += 4) { d[i] = L0[d[i]]; d[i + 1] = L1[d[i + 1]]; d[i + 2] = L2[d[i + 2]]; }
+  /* un canale amplificato molto (il blu sotto luce gialla) amplifica anche il suo rumore: la carta si riempie di puntini gialli
+     e verdi che il programma scambia per pennarello. Sul canale amplificato faccio una media 1-2-1 (come si fa con il rumore di
+     colore): il segno nero e i bordi restano nitidi perché la luminosità arriva soprattutto dal rosso, che non si tocca. */
+  for (k = 0; k < 3; k++) if (G[k] > 1.3) softCh(d, W, Hh, k, G[k] > 2 ? 2 : 1);
+  return true;
+}
+function softCh(d, W, Hh, k, passes) {
+  var t = new Uint8Array(W * Hh), x, y, i, p;
+  for (p = 0; p < passes; p++) {
+    for (y = 0; y < Hh; y++) { i = (y * W) * 4 + k; for (x = 0; x < W; x++, i += 4) { var a = x ? d[i - 4] : d[i], c = x < W - 1 ? d[i + 4] : d[i]; t[y * W + x] = (a + 2 * d[i] + c + 2) >> 2; } }
+    for (y = 0; y < Hh; y++) { var y0 = y ? y - 1 : 0, y1 = y < Hh - 1 ? y + 1 : y; for (x = 0; x < W; x++) d[(y * W + x) * 4 + k] = (t[y0 * W + x] + 2 * t[y * W + x] + t[y1 * W + x] + 2) >> 2; }
+  }
+}
 var grabbed = null;
 function grab() {
   var src, w, h;
@@ -946,6 +987,7 @@ function grab() {
   if (frame.width != w || frame.height != h) { frame.width = w; frame.height = h; }
   fctx.drawImage(src, 0, 0, w, h);
   img = fctx.getImageData(0, 0, w, h);
+  if (S.warm !== false && warmFix(img)) fctx.putImageData(img, 0, 0); /* così anche la ricerca dei bordi (che legge il canvas) vede la carta neutra */
   grabbed = source == 'image' ? stillImage : null;
   return true;
 }
@@ -1042,12 +1084,13 @@ function wbAt(R, x, y) {
   for (var k = 0; k < 3; k++) o[k] = (a[k] * (1 - ax) + b[k] * ax) * (1 - ay) + (c[k] * (1 - ax) + d[k] * ax) * ay;
   return o;
 }
-var bassTh = null, satTh = null; /* soglia del nero adattata alla foto (tratti sottili e sfocati diventano grigi) */
+var wbPrevOk = false, bassTh = null, satTh = null; /* soglia del nero adattata alla foto (tratti sottili e sfocati diventano grigi) */
 function readSheet() {
   var R = L.read, cw = R.w / COLS, rh = R.h / ROWS, samples = [], c, r, k;
   for (c = 2; c < COLS; c += 4) for (r = 3; r < ROWS; r += 6) { var sm = rgbAt(R.x + (c + .5) * cw, R.y + (r + .5) * rh); if (sm) samples.push(sm); }
   if (samples.length < 50) return;
-  wbSheet = whiteOf(samples);
+  var wbNew = whiteOf(samples);
+  wbSheet = (source == 'cam' && wbPrevOk) ? wbSheet.map(function (v, k) { return v + (wbNew[k] - v) * .25; }) : wbNew; wbPrevOk = true; /* media nel tempo: il bianco non salta da un giro all'altro */
   wbTiles = buildWhiteMap(R, wbSheet);
   if (S.read != 'note') { readFine(wbSheet); return; }
   if (S.debug) debugPts = [];
@@ -3443,7 +3486,7 @@ function updateTele() {
   var ph = playheadPos(), step = ph == null ? null : Math.min(16, Math.floor(ph / 4) + 1);
   $('tPlay').innerHTML = (S.playing ? '<b class="ok">▶ suona</b>' : '<b class="dim">■ fermo</b>') + ' · passo ' + (step || '–') + '/16<br>' + S.bpm + ' bpm · ' + (S.loop ? 'giro' : 'una volta') + ' · ' + L.scales[S.scale].name.toLowerCase() + (S.transpose ? ' · ' + (S.transpose > 0 ? '+' : '') + S.transpose : '') + (S.rec ? ' · <b class="bad">● REC</b>' : '');
   var wb = wbSheet.map(function (v) { return Math.round(v); });
-  $('tWb').innerHTML = H ? '<span class="swatch" style="background:rgb(' + wb.join(',') + ')"></span>rgb ' + wb.join(' ') + '<br><span class="dim">sensibilità ' + (S.sens > 0 ? '+' : '') + S.sens.toFixed(1) + (S.freeze ? ' · <b class="warn">congelata</b>' : '') + '</span>' : '<span class="dim">—</span>';
+  $('tWb').innerHTML = H ? '<span class="swatch" style="background:rgb(' + wb.join(',') + ')"></span>rgb ' + wb.join(' ') + '<br><span class="dim">luce ' + (warmInfo ? (S.warm !== false ? 'dominante ' + warmInfo.cast + '% · corretta' : 'dominante ' + warmInfo.cast + '% · correzione spenta') : '—') + ' · sensibilità ' + (S.sens > 0 ? '+' : '') + S.sens.toFixed(1) + (S.freeze ? ' · <b class="warn">congelata</b>' : '') + '</span>' : '<span class="dim">—</span>';
   if (H && S.camCtl && padState.play) {
     var pp = padState.play, pr = padState.restart, a = lastKnobAngles.speed;
     function padTxt(nm, st) { return nm + ' ' + (st ? (st.on ? '<b class="warn">dito sopra</b>' : '<span class="ok">libero</span>') + ' <span class="dim">' + (st.ink || 0).toFixed(2) + '</span>' : '<span class="dim">?</span>'); }
@@ -3585,6 +3628,7 @@ function buildUI() {
   $('cGlide').checked = S.glide; $('cGlide').onchange = function () { S.glide = this.checked; saveTeacher(); };
   $('cCamCtl').checked = false;
   $('rSens').value = S.sens; $('rSens').oninput = function () { S.sens = +this.value; saveTeacher(); };
+  $('cWarm').checked = S.warm !== false; $('cWarm').onchange = function () { S.warm = this.checked; warmGain = null; grabbed = null; if (S.warm == false) logEvent('correzione luce gialla spenta'); else logEvent('correzione luce gialla accesa'); saveTeacher(); };
   $('cFreeze').onchange = function () { S.freeze = this.checked; logEvent(S.freeze ? 'lettura congelata' : 'lettura ripresa'); };
   $('cTorch').onchange = function () { var tr = stream && stream.getVideoTracks()[0]; if (tr) tr.applyConstraints({ advanced: [{ torch: this.checked }] }).catch(function () { toast('Torcia non disponibile'); }); };
   $('selCam').onfocus = listCamerasSafe;
@@ -5008,7 +5052,7 @@ var WS = (function () {
   return api;
 })();
 
-window.LETTORE = { S: S, committed: committed, get fine() { return { cls: fineCls, clean: cleanFine(fineCls), tracks: tracks, FC: FC, ROWS: ROWS }; }, grid: grid, get H() { return H; }, get markers() { return mkCount; }, get L() { return L; }, get rails() { return railRead; }, get strip() { return strip; }, get MX() { return MX; }, setFrame: function (im) { stillImage = im; }, get still() { return stillImage; }, proj: function (x, y) { return H && proj(H, x, y); }, get pads() { return padState; }, get ctlRef() { return ctlRef; }, get ctl() { return { pose: ctlPose, seen: ctlSeen, stable: ctlStable, size: ctlSize, blobs: ctlBlobs, moveN: ctlMoveN, pos: CTL_KEYS.map(function (k) { var p = padPos(k); return [k, +p.x.toFixed(1), +p.y.toFixed(1), +(p.size || 2 * p.r).toFixed(1)]; }) }; }, _dbg: function (f) { return f({ get stripCands() { return stripCands; }, planeSize: planeSize, toPlane: toPlane, get sheetCorners() { return sheetCorners; }, refineQuad1: refineQuad1, get refineDbg() { return refineDbg; }, lastShapes: lastShapes, detectSheet: detectSheet, tplScore: tplScore, tplRegister: tplRegister, mxNormalize: mxNormalize, lastTplTry: lastTplTry, sampleStrip: sampleStrip, strip: strip, MX: MX, ink: mxInk, mask: mxMask, SU: SU, SV: SV, midiOf: midiOf, contMidi: contMidi }); }, loadDemo: loadDemo, setHand: setHand, allGlides: allGlides, hideStart: hideStart, get pads() { return padState; }, knobs: lastKnobAngles, INK: INK, MIDI: MIDI, SEQ: SEQ, WS: WS, get sheetHand() { return sheetHand; }, audio: { get AC() { return AC; }, fix: audioFix, get lookahead() { return LOOKAHEAD; }, levels: function () { return probeA ? { bus: rms(probeA), out: rms(probeB) } : null; }, get nextCol() { return nextCol; }, rebuild: rebuildAudio } };
+window.LETTORE = { S: S, dbgDetect: function () { detectSheet(); return lastShapes; }, get warm() { return warmInfo; }, get wb() { return wbSheet; }, committed: committed, get fine() { return { cls: fineCls, clean: cleanFine(fineCls), tracks: tracks, FC: FC, ROWS: ROWS }; }, grid: grid, get H() { return H; }, get markers() { return mkCount; }, get L() { return L; }, get rails() { return railRead; }, get strip() { return strip; }, get MX() { return MX; }, setFrame: function (im) { stillImage = im; }, get still() { return stillImage; }, proj: function (x, y) { return H && proj(H, x, y); }, get pads() { return padState; }, get ctlRef() { return ctlRef; }, get ctl() { return { pose: ctlPose, seen: ctlSeen, stable: ctlStable, size: ctlSize, blobs: ctlBlobs, moveN: ctlMoveN, pos: CTL_KEYS.map(function (k) { var p = padPos(k); return [k, +p.x.toFixed(1), +p.y.toFixed(1), +(p.size || 2 * p.r).toFixed(1)]; }) }; }, _dbg: function (f) { return f({ get stripCands() { return stripCands; }, planeSize: planeSize, toPlane: toPlane, get sheetCorners() { return sheetCorners; }, refineQuad1: refineQuad1, get refineDbg() { return refineDbg; }, lastShapes: lastShapes, detectSheet: detectSheet, tplScore: tplScore, tplRegister: tplRegister, mxNormalize: mxNormalize, lastTplTry: lastTplTry, sampleStrip: sampleStrip, strip: strip, MX: MX, ink: mxInk, mask: mxMask, SU: SU, SV: SV, midiOf: midiOf, contMidi: contMidi }); }, loadDemo: loadDemo, setHand: setHand, allGlides: allGlides, hideStart: hideStart, get pads() { return padState; }, knobs: lastKnobAngles, INK: INK, MIDI: MIDI, SEQ: SEQ, WS: WS, get sheetHand() { return sheetHand; }, audio: { get AC() { return AC; }, fix: audioFix, get lookahead() { return LOOKAHEAD; }, levels: function () { return probeA ? { bus: rms(probeA), out: rms(probeB) } : null; }, get nextCol() { return nextCol; }, rebuild: rebuildAudio } };
 })();
 </script>
 <div id="cfm" hidden role="alertdialog" aria-modal="true" aria-labelledby="cfmT" aria-describedby="cfmP">
