@@ -415,8 +415,8 @@ input[type=range]::-moz-range-thumb,.mxs input[type=range]::-moz-range-thumb{wid
 .mxs.vfader input[type=range]::-webkit-slider-thumb{background:var(--accent)!important}
 #bRecTw,#bArcTw{display:none!important}
 /* tab Tempo */
-.tbtns{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.tbtns .big{min-width:0;min-height:84px;font-size:18px;width:100%;display:flex;flex-direction:row;align-items:center;justify-content:center;gap:8px;white-space:nowrap;padding:0 6px}
+.tbtns{display:grid;grid-template-columns:1fr;gap:10px}
+.tbtns .big{min-width:0;min-height:66px;font-size:21px;width:100%;display:flex;flex-direction:row;align-items:center;justify-content:center;gap:8px;white-space:nowrap;padding:0 6px}
 .bpmbig{display:flex;align-items:baseline;justify-content:center;gap:8px;margin:16px 0 4px}
 .bpmbig b{font:800 56px/1 var(--mono);letter-spacing:-.02em}.bpmbig span{font-size:16px;font-weight:700;color:var(--muted)}
 #rSpeed.rbig{display:block;width:100%;flex:none}
@@ -429,6 +429,16 @@ input[type=range]::-webkit-slider-thumb,.mxs input[type=range]::-webkit-slider-t
 input[type=range]::-moz-range-thumb,.mxs input[type=range]::-moz-range-thumb,.mxs.vfader input[type=range]::-moz-range-thumb{width:30px!important;height:30px!important;border:0!important;border-radius:50%!important;box-sizing:border-box;background:radial-gradient(circle,var(--ink) 0 27%,transparent 28% 48%,var(--ink) 49% 100%)!important}
 :root[data-theme="dark"] input[type=range]::-webkit-slider-runnable-track,:root[data-theme="dark"] .mxs input[type=range]::-webkit-slider-runnable-track{background:transparent!important}
 :root[data-theme="dark"] input[type=range]::-moz-range-track,:root[data-theme="dark"] .mxs input[type=range]::-moz-range-track{background:transparent!important}
+/* freccia indietro sotto Computer vision */
+.backrow{margin:-2px 0 8px}
+#bBackMode{display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:5px 12px;border:1.5px solid rgba(255,255,255,.6);border-radius:8px;background:transparent;color:#fff;font:inherit;font-size:13px;font-weight:700;cursor:pointer}
+#bBackMode[hidden]{display:none}
+/* stati over e push per tutti i pulsanti (il simulatore, che è un disegno, ha i suoi) */
+button,.btn,.tbtn,.homebtn,.seg a,label.tbtn{transition:background-color .12s,transform .08s,box-shadow .12s}
+@media (hover:hover){
+  :root:root:root :is(button,label.tbtn,a.homebtn,.seg a):not(:disabled,[aria-disabled=true]):hover{background-image:linear-gradient(rgba(128,128,128,.22),rgba(128,128,128,.22))!important}
+}
+:root:root:root :is(button,label.tbtn,a.homebtn,.seg a):not(:disabled,[aria-disabled=true]):active{background-image:linear-gradient(rgba(0,0,0,.32),rgba(0,0,0,.32))!important;transform:scale(.97)}
 </style>
 </head>
 <body>
@@ -447,6 +457,7 @@ input[type=range]::-moz-range-thumb,.mxs input[type=range]::-moz-range-thumb,.mx
 <div class="colL">
   <section class="panel term" aria-labelledby="hTerm">
     <div class="ptitle"><h2 id="hTerm">Computer vision</h2><span class="sub" id="srcInfo" hidden>nessuna sorgente</span><button class="tbtn" id="bTbar" aria-expanded="false" title="Mostra o nascondi i pulsanti della visione" style="margin-left:auto">Opzioni ▾</button></div>
+    <div class="backrow"><button type="button" id="bBackMode" hidden title="Torna alla scelta: preset, foto o camera live"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12H5M11.5 5.5 5 12l6.5 6.5"/></svg>Indietro</button></div>
     <div class="tbar" id="tbar" hidden>
       <select id="selMode" class="tsel" aria-label="Cosa deve cercare la camera">
         <option value="full">Foto = foglio A4 intero (v5)</option>
@@ -819,7 +830,7 @@ function camHelp(title, steps) {
   el.hidden = false;
   $('camRetry').onclick = function () { el.hidden = true; askCamera(); };
   $('camCopy').onclick = function () { try { navigator.clipboard.writeText(location.href); toast('Link copiato'); } catch (e) { toast(location.href); } };
-  $('start').hidden = false; $('start').style.display = 'flex';
+  $('start').hidden = false; $('start').style.display = 'flex'; backUi();
 }
 function openElsewhereSteps() {
   return isIOS()
@@ -3554,6 +3565,7 @@ function buildUI() {
   $('bCal').onclick = function () { padState = {}; knobState = {}; ctlRef = {}; resetCtlTrack(); railState = {}; toast('Pulsanti ricalibrati: tieni le mani lontane per un secondo'); };
   $('bCam').onclick = askCamera;
   $('goCam').onclick = askCamera;
+  $('bBackMode').onclick = backToStart;
   $('bDemo').onclick = function () { initAudioSafe(); demoPick(); };
   $('goDemo').onclick = function () { initAudioSafe(); demoPick(); };
   $('goPhoto').onchange = function () { if (this.files[0]) { initAudioSafe(); S.patOverride = false; loadPhoto(this.files[0], function () { demoPick(true); }); srcLabel = this.files[0].name; hideStart(); this.value = ''; } };
@@ -3608,7 +3620,20 @@ function buildUI() {
 }
 function listCamerasSafe() { try { listCameras(); } catch (e) {} }
 var setSrcMode = function () {};
-function hideStart() { $('start').hidden = true; $('start').style.display = 'none'; }
+function hideStart() { $('start').hidden = true; $('start').style.display = 'none'; backUi(); }
+function backUi() { var b = $('bBackMode'); if (b) b.hidden = !$('start').hidden; }
+/* torna alla scelta della modalità (preset, foto, camera live): spegne la sorgente e azzera la lettura */
+function backToStart() {
+  function go() {
+    if (S.playing) stopPlay();
+    stopStream(); source = null; stillImage = null; img = null; srcLabel = '';
+    PRE.edit = false; PRE.dirty = false; S.patOverride = false; PRE.cur = null;
+    findSheet(); strip = null; MX = null; mkCount = 0; committed.forEach(function (c, i) { committed[i] = []; });
+    try { var cv = $('view'); cv.getContext('2d').clearRect(0, 0, cv.width, cv.height); } catch (e) {}
+    preUi(); $('camHelp').hidden = true; $('start').hidden = false; $('start').style.display = 'flex'; backUi(); renderUI(); logEvent('torno alla scelta della modalità');
+  }
+  if (PRE.edit && PRE.dirty) ask('Ci sono modifiche non salvate', 'Se torni indietro le perdi.', 'Torna indietro', go); else go();
+}
 function wake() { try { if (navigator.wakeLock) navigator.wakeLock.request('screen').catch(function () {}); } catch (e) {} }
 document.addEventListener('visibilitychange', function () { if (document.visibilityState == 'visible' && source == 'cam') wake(); });
 
