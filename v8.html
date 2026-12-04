@@ -402,13 +402,23 @@ header .chip,header .chip span{color:var(--ink)!important}
 :root[data-theme="dark"] .mxsub,:root[data-theme="dark"] .mxhint,:root[data-theme="dark"] .mxgk{color:var(--muted)!important}
 :root[data-theme="dark"] .mxmeter,:root[data-theme="dark"] .mxmini{background:#48484d!important}
 :root[data-theme="dark"] .mxsec{border-color:var(--line)!important}
+.brand h1{display:flex;align-items:center;line-height:0}.logo{height:30px;width:auto;display:block}
+:root[data-theme="dark"] .logo{filter:drop-shadow(0 0 1px #fff)}
+/* slider più spessi: bersaglio grande, traccia 10px, pallino 26px */
+input[type=range],.mxs input[type=range]{-webkit-appearance:none!important;appearance:none!important;background:transparent!important;height:34px!important;min-height:34px;cursor:pointer;margin:0}
+input[type=range]::-webkit-slider-runnable-track,.mxs input[type=range]::-webkit-slider-runnable-track{height:10px!important;border-radius:5px!important;background:#cfcbc1!important}
+input[type=range]::-moz-range-track,.mxs input[type=range]::-moz-range-track{height:10px!important;border-radius:5px!important;background:#cfcbc1!important}
+input[type=range]::-webkit-slider-thumb,.mxs input[type=range]::-webkit-slider-thumb{-webkit-appearance:none!important;width:26px!important;height:26px!important;border-radius:50%!important;background:#fff!important;border:2px solid var(--accent)!important;margin-top:-8px!important;box-shadow:0 1px 3px rgba(0,0,0,.3)!important}
+input[type=range]::-moz-range-thumb,.mxs input[type=range]::-moz-range-thumb{width:22px!important;height:22px!important;border-radius:50%!important;background:#fff!important;border:2px solid var(--accent)!important}
+:root[data-theme="dark"] input[type=range]::-webkit-slider-runnable-track,:root[data-theme="dark"] .mxs input[type=range]::-webkit-slider-runnable-track{background:#5a5a60!important}
+:root[data-theme="dark"] input[type=range]::-moz-range-track,:root[data-theme="dark"] .mxs input[type=range]::-moz-range-track{background:#5a5a60!important}
+.mxs.vfader input[type=range]::-webkit-slider-thumb{background:var(--accent)!important}
 </style>
 </head>
 <body>
 <header>
-  <a class="homebtn" href="index.html" title="Torna alla pagina con tutte le versioni">← Versioni</a>
-  <div class="brand"><h1>Lettore di disegni</h1><small>v8 · come la v7, ma gli strumenti suonano da campioni registrati</small></div>
-  <nav class="seg" aria-label="Versione"><a href="index.html">v1</a><a href="v2.html">v2</a><a href="v3.html">v3</a><a href="v4.html">v4</a><a href="v5.html">v5</a><a href="v6.html">v6</a><a href="v7.html">v7 sequencer</a><a class="on" href="v8.html" aria-current="page">v8 campioni</a></nav>
+  <a class="homebtn" href="index.html" title="Torna alla pagina con tutte le versioni"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12H5M11.5 5.5 5 12l6.5 6.5"/></svg>Versioni</a>
+  <div class="brand"><h1><img class="logo" src="dimo-logo.png" alt="DIMO" width="76" height="29"></h1><small>v8 · come la v7, ma gli strumenti suonano da campioni registrati</small></div>
   <button class="inkbtn" id="bInk" title="Collega il telefono con l'app Inkody"><i></i><span id="inkTxt">Collega Inkody</span></button>
   <button class="inkbtn wsbtn" id="bWs" title="Registra il video del workshop (camera 720p + suono + registro dei comandi)"><i></i><span id="wsTxt">Video workshop</span></button>
   <button class="inkbtn midib" id="bMidi" title="Assegna tasti e slider della tastiera MIDI">MIDI</button>
@@ -616,7 +626,7 @@ header .chip,header .chip span{color:var(--ink)!important}
     <div class="ptitle" hidden><h2 id="hTwin">Prototipo in cartone</h2><button class="recbtn" id="bRecTw"><span class="led"></span><span id="recTwTxt">REGISTRA</span></button><button class="tbtn2" id="bArcTw">Archivio <b id="arcN">0</b></button></div>
     <div id="twinWrap"><svg id="twin" role="group" aria-label="Base in cartone interattiva"></svg>
       <div id="preBar" hidden title="Disegna sul foglio · clicca la matrice per cambiare il ritmo · START per ascoltare" role="group" aria-label="Preset no camera: strumenti di disegno">
-        <div class="prow"><input id="preName" maxlength="28" aria-label="Nome del preset" placeholder="Nome del preset"><button id="preSave" class="prim" type="button">Salva preset</button><button id="preCopy" type="button" title="Salva come nuovo preset">Salva copia</button><button id="preClose" type="button" aria-label="Chiudi il preset" title="Chiudi">×</button></div>
+        <div class="prow"><button id="preList" type="button" data-ic="back" title="Torna all'elenco dei preset">Preset</button><input id="preName" maxlength="28" aria-label="Nome del preset" placeholder="Nome del preset"><button id="preSave" class="prim" type="button">Salva preset</button><button id="preClose" type="button" aria-label="Chiudi il preset" title="Chiudi">×</button></div>
         <div class="prow"><span id="preCols" class="precols"></span><button id="preErase" type="button" data-tool="erase" data-ic="eraser">Gomma</button><button id="preUndo" type="button" data-ic="undo" title="Annulla l'ultimo tratto (Ctrl+Z)">Annulla</button><button id="preClear" type="button" data-ic="trash">Pulisci</button></div>
         <small>Disegna sul foglio · clicca la matrice per il ritmo · START per ascoltare</small>
       </div></div>
@@ -704,7 +714,7 @@ header .chip,header .chip span{color:var(--ink)!important}
 <script>
 (function () {
 'use strict';
-function LV2(h) { var l = LAYOUT_V2(h); l.scales = LAYOUT_V4(h).scales; return l; }
+function LV2(h) { var l = LAYOUT_V2(h); l.scales = LAYOUT_V4(h).scales.slice(0, 6); /* Sole, Luna, Arcobaleno, Pioggia, Libero, Blues */ return l; }
 var L = LV2('right'), COLS = 64, ROWS = 120, NI = L.instruments.length, ND = L.drums.length;
 var $ = function (id) { return document.getElementById(id); };
 
@@ -717,6 +727,7 @@ var S = {
 };
 var TUNE_KEYS = ['key', 'scale', 'map', 'prog', 'follow', 'bassRoot', 'read', 'trattoPitch', 'div', 'swing', 'bpm', 'transpose'];
 try { var saved = JSON.parse(localStorage.getItem('lettore-v7') || localStorage.getItem('lettore-v6-inkody') || '{}'); ['volume', 'sheet', 'camCtl', 'sens', 'mode', 'full', 'hand', 'glide'].concat(TUNE_KEYS).forEach(function (k) { if (k in saved) S[k] = saved[k]; }); if (!saved.sv) S.sheet = 'inst'; if (!(saved.sv >= 3)) S.mode = 'sheet'; if (!(saved.sv >= 4)) S.trattoPitch = 'auto'; if (saved.ctl) S.ctl = saved.ctl; /* 25 Nov: di default fogli su base di cartone con angoli neri, niente marker */ } catch (e) {}
+S.scale = 0; /* all'apertura del sito la modalità suono è sempre Sole */
 S.camCtl = false; /* v6: niente lettura della pulsantiera (start/stop/velocità) dalla camera: si comanda da Inkody o dallo schermo */
 L = LV2(S.hand);
 /* ---- dalla v4: riconoscimento robusto, letture Tratto e Sonograf, accordatura e mixer ---- */
@@ -3070,6 +3081,8 @@ var ICON = {
   piano: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M9 19v-6M15 19v-6M12 5v8"/>',
   guitar: '<circle cx="8.6" cy="15.4" r="5"/><circle cx="8.6" cy="15.4" r="1.5"/><path d="M12.3 11.7L20 4M18 3.2l2.8 2.8"/>',
   bass: '<ellipse cx="8" cy="16" rx="4.4" ry="5" transform="rotate(-8 8 16)"/><path d="M5.6 15.6h4.8M11.4 12L21 3M19 2.6l2.4 2.4"/>',
+  pencil: '<path d="M4 20l1-4.2L16.6 4.2a2 2 0 0 1 2.8 0l.4.4a2 2 0 0 1 0 2.8L8.2 19 4 20z"/><path d="M14.5 6.3l3.2 3.2"/>',
+  back: '<path d="M19 12H5M11 5.5 4.5 12l6.5 6.5"/>',
   eraser: '<path d="M14.5 4.5l5 5-9 9H6l-3-3 8-8.5z"/><path d="M8.5 8.5l6 6M11 20h9"/>',
   undo: '<path d="M8.5 14L4 9.5 8.5 5"/><path d="M4 9.5h9.5a6 6 0 0 1 0 12H11"/>',
   trash: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>',
@@ -3279,7 +3292,6 @@ function preUi() {
   var bar = $('preBar'); if (!bar) return;
   bar.hidden = !PRE.edit; $('twinWrap').classList.toggle('pre', PRE.edit); var h = $('hDraw'); if (h) h.style.display = PRE.edit ? '' : 'none';
   bar.querySelectorAll('[data-tool]').forEach(function (b) { var on = b.dataset.tool == PRE.tool; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
-  var cp = $('preCopy'); if (cp) cp.hidden = !(PRE.cur && PRE.cur.id);
 }
 function preSyncEdit() { if (PRE.edit && source == 'cam') { PRE.edit = false; preUi(); } }
 function preSave(asCopy) {
@@ -3295,13 +3307,13 @@ function cfmBind() { $('cfmNo').onclick = function () { askClose(false); }; $('c
 function preBindBar() {
   var cols = $('preCols'); if (!cols || cols.childNodes.length) return;
   $('preBar').querySelectorAll('[data-ic]').forEach(function (b) { b.insertAdjacentHTML('afterbegin', icon(b.dataset.ic, 16)); });
-  L.instruments.forEach(function (i) { var b = document.createElement('button'); b.type = 'button'; b.className = 'precol'; b.dataset.tool = i.key; b.title = i.name; b.setAttribute('aria-label', 'Disegna con ' + i.name); b.style.setProperty('--c', i.color); b.style.color = i.key == 'violin' ? '#1b1b1b' : '#fff'; b.innerHTML = icon(i.key, 18); cols.appendChild(b); });
+  L.instruments.forEach(function (i) { var b = document.createElement('button'); b.type = 'button'; b.className = 'precol'; b.dataset.tool = i.key; b.title = i.name; b.setAttribute('aria-label', 'Disegna con ' + i.name); b.style.setProperty('--c', i.color); b.style.color = i.key == 'violin' ? '#1b1b1b' : '#fff'; b.innerHTML = icon('pencil', 18); cols.appendChild(b); });
   $('preBar').addEventListener('click', function (e) { var b = e.target.closest('[data-tool]'); if (b) { PRE.tool = b.dataset.tool; preUi(); } });
   $('preErase').onclick = function () { PRE.tool = 'erase'; preUi(); };
   $('preUndo').onclick = preUndo;
   $('preClear').onclick = function () { if (!PRE.strokes.length) return; ask('Sei sicuro di volerlo eliminare?', 'Verranno eliminati tutti i tratti disegnati sul foglio.', 'Elimina', function () { preSnap(); PRE.strokes = []; preChanged(); }); };
   $('preSave').onclick = function () { preSave(false); };
-  $('preCopy').onclick = function () { preSave(true); };
+  $('preList').onclick = function () { function done() { PRE.edit = false; preUi(); demoPick(); } if (PRE.dirty) ask('Ci sono modifiche non salvate', 'Se torni ai preset le perdi.', 'Torna ai preset', done); else done(); };
   $('preClose').onclick = function () { function done() { PRE.edit = false; preUi(); } if (PRE.dirty) ask('Ci sono modifiche non salvate', 'Se chiudi adesso le perdi.', 'Chiudi', done); else done(); };
   $('preName').addEventListener('keydown', function (e) { e.stopPropagation(); if (e.key == 'Enter') preSave(false); });
 }
@@ -3380,7 +3392,7 @@ function updateTele() {
   $('tMat').innerHTML = h; $('tMatN').textContent = act + ' colpi' + (MX ? ' · ' + MX.ms.toFixed(0) + ' ms' + (MX.hand ? ' · mano/ombra: caselle grigie ferme' : '') : '');
   $('tAudio').innerHTML = AC ? '<b class="' + (AC.state == 'running' ? 'ok' : 'warn') + '">' + AC.state + '</b> · ' + (AC.sampleRate / 1000).toFixed(1) + ' kHz<br>latenza ' + Math.round(((AC.baseLatency || 0) + (AC.outputLatency || 0)) * 1000) + ' ms · vol ' + Math.round(S.volume * 100) + '%' : '<span class="dim">si accende al primo comando</span>';
   var ca = $('chipAudio'); ca.className = 'chip ' + (AC && AC.state == 'running' ? 'ok' : 'warn'); ca.lastChild.textContent = AC && AC.state == 'running' ? 'audio attivo' : 'audio spento';
-  $('hud').innerHTML = source ? '<span>' + (S.mode == 'board' ? 'MARKER ' + mkCount + '/4' : S.full ? 'FOTO = A4 INTERO' : 'A4 ' + (H ? '✓' : '?') + ' · MATRICE ' + (strip ? '✓' : '?') + (H && S.camCtl ? ' · PULSANTIERA ' + (ctlPose ? CTL_KEYS.filter(ctlOk).length + '/3' + (ctlMoveN || performance.now() < ctlMoveUntil ? ' ↔' : ' ✓') : '?') : '')) + '</span><span>' + (source == 'cam' ? fps.toFixed(0) + ' FPS' : 'FERMO') + '</span>' + (S.playing && step ? '<span>PASSO ' + step + '/16</span>' : '') : '';
+  $('hud').innerHTML = source && S.playing && step ? '<span>PASSO ' + step + '/16</span>' : '';
 }
 
 
@@ -3514,6 +3526,8 @@ function buildUI() {
   $('selCam').onchange = function () { userPickedCam = true; startCamera(this.value).then(function () { srcLabel = ''; hideStart(); }).catch(explainCameraError); };
   $('filePhoto').onchange = function () { if (this.files[0]) { initAudioSafe(); loadPhoto(this.files[0]); srcLabel = this.files[0].name; hideStart(); } };
   $('bCal').onclick = function () { padState = {}; knobState = {}; ctlRef = {}; resetCtlTrack(); railState = {}; toast('Pulsanti ricalibrati: tieni le mani lontane per un secondo'); };
+  $('bCam').onclick = askCamera;
+  $('goCam').onclick = askCamera;
   $('bDemo').onclick = function () { initAudioSafe(); demoPick(); };
   $('goDemo').onclick = function () { initAudioSafe(); demoPick(); };
   $('goPhoto').onchange = function () { if (this.files[0]) { initAudioSafe(); loadPhoto(this.files[0]); srcLabel = this.files[0].name; hideStart(); } };
@@ -4230,7 +4244,7 @@ var MIDI = (function () {
     { id: 'bpm', name: 'Tempo (60–240 bpm)', kind: 'val', get: function () { return (S.bpm - L.speedRange[0]) / (L.speedRange[1] - L.speedRange[0]); }, run: function (v) { setTuning('bpm', L.speedRange[0] + v * (L.speedRange[1] - L.speedRange[0])); } },
     { id: 'vol', name: 'Volume', kind: 'val', get: function () { return S.volume; }, run: function (v) { S.volume = v; if (AC) SOUND4.setVolume(v); $('rVol').value = v; saveTeacher(); renderUI(); } },
     { id: 'trV', name: 'Trasporta (slider)', kind: 'val', steps: 13, get: function () { return (S.transpose + tr()) / (2 * tr()); }, run: function (v) { setTuning('transpose', Math.round(-tr() + v * 2 * tr())); } },
-    { id: 'scaleV', name: 'Scala (slider)', kind: 'val', steps: 13, get: function () { return (S.scale + .5) / L.scales.length; }, run: function (v) { setTuning('scale', Math.min(L.scales.length - 1, Math.floor(v * L.scales.length))); } },
+    { id: 'scaleV', name: 'Scala (slider)', kind: 'val', steps: L.scales.length, get: function () { return (S.scale + .5) / L.scales.length; }, run: function (v) { setTuning('scale', Math.min(L.scales.length - 1, Math.floor(v * L.scales.length))); } },
     { id: 'readV', name: 'Lettura (slider: Note · Tratto · Sonograf)', kind: 'val', steps: 3, get: function () { return (READS.indexOf(S.read) + .5) / 3; }, run: function (v) { setTuning('read', READS[Math.min(2, Math.floor(v * 3))]); } }
   ];
   function muteT(i) { if (i < S.muteC.length) setMute('c', i, !S.muteC[i], 'MIDI'); }
