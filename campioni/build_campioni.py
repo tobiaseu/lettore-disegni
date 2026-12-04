@@ -80,7 +80,7 @@ def flac(path, pcm16):
     if p.returncode: raise SystemExit(p.stderr.decode())
 
 def main(src, out):
-    os.makedirs(out, exist_ok=True); man = {"v": 1, "sr": SR, "inst": {}}; report = []
+    os.makedirs(out, exist_ok=True); man = {"v": 2, "sr": SR, "inst": {}}; report = []
     for key, (folder, lo, hi, loopable) in INST.items():
         man["inst"][key] = {"lo": lo, "hi": hi}
         for kind, tag in (("One Shot", "oneshot"), ("Sustain", "sustain")):
@@ -96,6 +96,19 @@ def main(src, out):
             fn = f"{key}-{tag}.flac"; flac(os.path.join(out, fn), pcm)
             man["inst"][key][tag] = {"f": fn, "n": notes}
             report.append(f"{fn}: {len(notes)} note, {nloop} con loop, {os.path.getsize(os.path.join(out, fn)) / 1e6:.1f} MB")
+    VAR = {"q34": "3-4 di quarto di foglio", "q12": "1-2 di quarto di foglio", "q14": "1-4 di quarto di foglio"}   # varianti corte (v8): cartelle accanto a One Shot e Sustain
+    VKIND = {"piano": "One Shot", "guitar": "One Shot", "flute": "Sustain", "violin": "Sustain", "bass": "Sustain"}   # da quale tipo derivano quelle che l'app usa
+    for key, (folder, lo, hi, loopable) in INST.items():
+        for vk, vdir in VAR.items():
+            if not os.path.isdir(os.path.join(src, vdir)): continue
+            parts = [np.zeros((LEAD, 2))]; pos = LEAD; notes = {}
+            for m in range(lo, hi + 1):
+                x = load(f"{src}/{vdir}/{VKIND[key]}/{folder}/{folder} {m:03d} {nname(m)}.wav")
+                parts += [x, np.zeros((GAP, 2))]; notes[str(m)] = [pos, len(x)]; pos += len(x) + GAP
+            pcm = np.clip(np.round(np.concatenate(parts) * 32767), -32768, 32767).astype(np.int16)
+            fn = f"{key}-{vk}.flac"; flac(os.path.join(out, fn), pcm)
+            man["inst"][key][vk] = {"f": fn, "n": notes}
+            report.append(f"{fn}: {len(notes)} note, {os.path.getsize(os.path.join(out, fn)) / 1e6:.2f} MB")
     pdir = os.path.join(src, "Percussioni")      # v8: le 4 percussioni, un solo file (cassa, battimani, hi-hat, rullante)
     if os.path.isdir(pdir):
         parts = [np.zeros((LEAD, 2))]; pos = LEAD; notes = {}
