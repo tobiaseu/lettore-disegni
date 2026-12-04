@@ -214,7 +214,7 @@ function voiceSlot(t, end) { /* tetto alle voci che suonano insieme: oltre MAXV 
    Nota corta (<= SHORT secondi) -> file One Shot. Nota più lunga -> file Sustain, che per flauto, violino e basso ha un punto di loop
    (con dissolvenza già dentro il file) e si ripete finché dura il tratto; piano e chitarra non si ripetono: finito il suono, la nota si spegne da sola.
    Altezza: si parte dalla nota della libreria più vicina e si corregge con playbackRate (serve anche per glissando e tratti liberi). */
-var SMP = { on: true, base: 'campioni/', state: 'idle', done: 0, total: 0, man: null, bank: {}, gen: 0, err: '', SHORT: .35, drums: null, dtrim: { kick: 1, clap: .3, hat: .35, snare: .45 }, trim: { flute: 3.6, violin: 2.6, piano: 1.6, guitar: .5, bass: 2.4 }, notify: null };
+var SMP = { on: true, base: 'campioni/', state: 'idle', done: 0, total: 0, man: null, bank: {}, gen: 0, err: '', SHORT: .35, SYNTH: { bass: true }, drums: null, dtrim: { kick: 1, clap: .3, hat: .35, snare: .45 }, trim: { flute: 3.6, violin: 2.6, piano: 1.6, guitar: .5, bass: 2.4 }, notify: null };
 try { if (localStorage.getItem('lettore-v8-campioni') == '0') SMP.on = false; } catch (e) {}
 function smpSay() { if (SMP.notify) try { SMP.notify(); } catch (e) {} }
 function smpDecode(ab) { return new Promise(function (res, rej) { var p = AC.decodeAudioData(ab, res, rej); if (p && p.catch) p.catch(rej); }); }
@@ -224,7 +224,7 @@ function smpLoad() {
   fetch(base + 'manifest.json').then(function (r) { if (!r.ok) throw new Error('manifest.json ' + r.status); return r.json(); }).then(function (man) {
     SMP.man = man; var jobs = [];
     ['piano', 'guitar', 'flute', 'violin', 'bass'].forEach(function (k) {
-      var d = man.inst[k]; if (!d) return;
+      var d = man.inst[k]; if (!d || SMP.SYNTH[k]) return;   /* il basso è sintetizzato dal vivo (come nella v6) */
       ['oneshot', 'sustain', 'q14', 'q12', 'q34'].forEach(function (t) { if (d[t] && !(SMP.bank[k] && SMP.bank[k][t])) jobs.push([k, t, d, d[t]]); });
     });
     if (man.drums && !SMP.drums) jobs.push(['drums', 'drums', null, man.drums]);   /* le 4 percussioni: un solo file */
@@ -254,7 +254,7 @@ function smpLoad() {
   }).catch(function (e) { if (gen != SMP.gen) return; SMP.state = 'error'; SMP.err = String(e && e.message || e); smpSay(); });
 }
 function smpPlay(key, m, t, dur, opt, P, s) {
-  var bank = SMP.bank[key]; if (!SMP.on || !bank || !SMP.man) return false;
+  var bank = SMP.bank[key]; if (!SMP.on || SMP.SYNTH[key] || !bank || !SMP.man) return false;
   var mm = m + 12 * P.oct, base = Math.max(bank.lo, Math.min(bank.hi, Math.round(mm)));
   if (Math.abs(mm - base) > 12.5) return false;                     /* troppo fuori estensione: meglio il vecchio sintetizzatore */
   /* v8: note corte -> varianti ritagliate con la coda già chiusa (1/4, 1/2, 3/4 di quarto di foglio a 90 bpm = 0,17 / 0,33 / 0,50 s); più lunghe -> Sustain */
@@ -268,6 +268,7 @@ function smpPlay(key, m, t, dur, opt, P, s) {
   var src = AC.createBufferSource(), env = gn(0), ag = gn(1), rate = src.playbackRate;
   src.buffer = set.buf; rate.setValueAtTime(rate0, t);
   env.gain.setValueAtTime(0, t); env.gain.linearRampToValueAtTime(peak, t + .003); env.gain.setTargetAtTime(0, hold, R / 3);
+  if (key == 'guitar' && kind == 'sustain') env.gain.setTargetAtTime(peak * .24, t + .12, .9);   /* chitarra tenuta: il pizzico cala piano piano, ma dura quanto il tratto disegnato */
   if (opt.amp && opt.amp.length) { ag.gain.setValueAtTime(opt.amp[0][1], t); opt.amp.forEach(function (p) { ag.gain.linearRampToValueAtTime(p[1], Math.max(t + .001, p[0])); }); }
   var path = opt.path ? opt.path.slice() : null;
   if (!path && P.glide > 0 && from != null && from != m && Math.abs(from - m) < 13) { rate.setValueAtTime(Math.pow(2, (from + 12 * P.oct - base) / 12), t); rate.exponentialRampToValueAtTime(rate0, t + P.glide); }
@@ -689,7 +690,7 @@ function buildMaster() {
   ]);
   UI.smpInfo = h('p', { class: 'mxhint' });
   var segS = seg([['1', 'Campioni', 'Suoni registrati (v8)'], ['0', 'Sintesi', 'Il vecchio sintetizzatore (v7)']], function () { return SMP.on ? '1' : '0'; }, function (v) { SMP.on = v == '1'; try { localStorage.setItem('lettore-v8-campioni', v); } catch (e) {} smpText(); });
-  g.appendChild(h('div', { class: 'mxsec' }, [h('div', { class: 'mxcap', text: 'Strumenti' }), segS, UI.smpInfo, h('p', { class: 'mxhint', text: 'Flauto, violino, piano, chitarra, basso e percussioni: campioni. Il Sonograf resta sintetizzato.' })]));
+  g.appendChild(h('div', { class: 'mxsec' }, [h('div', { class: 'mxcap', text: 'Strumenti' }), segS, UI.smpInfo, h('p', { class: 'mxhint', text: 'Flauto, violino, piano, chitarra e percussioni: campioni. Il basso è sintetizzato dal vivo (come nella v6). Il Sonograf resta sintetizzato.' })]));
   reg(segS); SMP.notify = smpText; smpText();
   UI.mMeter = h('div', { class: 'mxbig' }, [h('span')]);
   g.appendChild(h('div', { class: 'mxsec' }, [h('div', { class: 'mxcap', text: 'Livello in uscita' }), UI.mMeter, h('p', { class: 'mxhint', text: 'Verde: bene. Arancio: forte. Se resta rosso abbassa i canali, non il master.' })]));

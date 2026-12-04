@@ -14,7 +14,7 @@ import numpy as np
 SR = 44100
 INST = {  # strumento: (nota più bassa MIDI, nota più alta MIDI, sustain in loop?)
     "flute": ("Flute", 60, 84, True), "violin": ("Violin", 60, 96, True),
-    "piano": ("Piano", 48, 84, False), "guitar": ("Guitar", 48, 84, False), "bass": ("Bass", 36, 72, True)}
+    "piano": ("Piano", 48, 84, False), "guitar": ("Guitar", 48, 84, True), "bass": ("Bass", 36, 72, True)}
 IT = ["Do", "Do#", "Re", "Re#", "Mi", "Fa", "Fa#", "Sol", "Sol#", "La", "La#", "Si"]
 def nname(m): return f"{IT[m % 12]}{m // 12 - 1}"
 DRUMS = {"kick": "Cassa", "clap": "Battimani", "hat": "Hi-hat", "snare": "Rullante"}  # chiave nell'app -> nome file in Percussioni/
@@ -29,6 +29,18 @@ def load(p):
 def rms_env(x, win):
     m = x.mean(axis=1); n = len(m) // win
     return np.array([np.sqrt(np.mean(m[i * win:(i + 1) * win] ** 2)) + 1e-9 for i in range(n)])
+
+def flatten(x):
+    """chitarra: un pizzico decade da solo. Per poterlo tenere a lungo (note disegnate lunghe) tolgo il decadimento dal Sustain
+    (dopo l'attacco il livello resta costante, fino a +15 dB di recupero) e lascio al motore un decadimento dolce."""
+    m = np.abs(x).mean(axis=1); w = int(0.02 * SR); n = len(m) // w
+    e = np.array([np.sqrt(np.mean(m[i * w:(i + 1) * w] ** 2)) + 1e-9 for i in range(n)])
+    pk = int(np.argmax(e)); ref = e[min(len(e) - 1, pk + 8)]
+    g = np.ones(len(x)); t0 = (pk + 3) * w
+    for i in range(pk + 3, n): g[i * w:(i + 1) * w] = np.clip(ref / e[i], 1, 5.6)
+    g[t0:] = np.convolve(g[t0:], np.ones(w) / w, mode="same")
+    ramp = int(0.06 * SR); g[t0:t0 + ramp] = 1 + (g[t0:t0 + ramp] - 1) * np.linspace(0, 1, min(ramp, len(g) - t0))
+    y = x * g[:, None]; return y * min(1, np.abs(x).max() / (np.abs(y).max() + 1e-9))
 
 def find_loop(x, midi):
     """punti di loop (ls, le, xf) in campioni dentro la nota, oppure None.
@@ -87,6 +99,7 @@ def main(src, out):
             parts = [np.zeros((LEAD, 2))]; pos = LEAD; notes = {}; nloop = 0
             for m in range(lo, hi + 1):
                 x = load(f"{src}/{kind}/{folder}/{folder} {m:03d} {nname(m)}.wav")
+                if key == "guitar" and kind == "Sustain": x = flatten(x)
                 loop = find_loop(x, m) if (kind == "Sustain" and loopable) else None
                 y = bake(x, loop)
                 notes[str(m)] = [pos, len(y)] + ([pos + loop[0], pos + loop[1]] if loop else [])

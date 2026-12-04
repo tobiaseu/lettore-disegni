@@ -12,7 +12,7 @@ def cut(x, L, kind, inst):
     n=int(round(L*SR)); y=x[:n].copy()
     if len(y)<n: y=np.vstack([y,np.zeros((n-len(y),2))])
     # coda: dissolvenza a coseno rialzato, lunga il 45% della nota (almeno 40 ms): la nota "si chiude" invece di tagliarsi
-    f=max(int(.45*n),int(.04*SR)); f=min(f,n-int(.01*SR))
+    f=max(int((.25 if inst in ('Guitar','Piano') else .45)*n),int(.03*SR)); f=min(f,n-int(.01*SR))
     g=np.ones(n); t=np.linspace(0,1,f); g[n-f:]=0.5*(1+np.cos(np.pi*t))**1.2
     # in più, per i suoni che già decadono (piano, chitarra, basso pizzicato) la coda parte da un livello più basso: nessun "bump"
     y=y*g[:,None]; y[:int(.002*SR)]*=np.linspace(0,1,int(.002*SR))[:,None]
