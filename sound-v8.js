@@ -124,7 +124,7 @@ function userPresets() { try { return JSON.parse(localStorage.getItem(PSTORE) ||
 function setUserPresets(a) { try { localStorage.setItem(PSTORE, JSON.stringify(a)); } catch (e) {} }
 
 /* ---------------- grafo audio ---------------- */
-var AC = null, bus, out, glue, lim, mLow, mHigh, revIn, conv, revOut, dlyIn, dly, dlyFb, dlyF, dlyOut, strips = {}, noiseBuf = null, ksCache = {}, ext = { c: [], d: [] }, hooks = {}, lastMidi = {}, curves = {};
+var AC = null, bus, out, glue, lim, mLow, mHigh, revIn, conv, revOut, dlyIn, dly, dlyFb, dlyF, dlyOut, strips = {}, noiseBuf = null, ksCache = {}, ext = { c: [], d: [], v: [] }, hooks = {}, lastMidi = {}, curves = {};
 function bq(type, f, q, g) { var b = AC.createBiquadFilter(); b.type = type; if (f) b.frequency.value = f; if (q != null) b.Q.value = q; if (g != null) b.gain.value = g; return b; }
 function gn(v) { var g = AC.createGain(); g.gain.value = v == null ? 1 : v; return g; }
 function chain() { for (var i = 0; i < arguments.length - 1; i++) arguments[i].connect(arguments[i + 1]); }
@@ -165,17 +165,19 @@ function driveCurve(a) {
 function tc(p, v) { if (!AC) return; p.setTargetAtTime(v, AC.currentTime, .03); }
 function soloOn() { return CH.some(function (k) { return ST.mix[k].solo; }); }
 function extMuted(key) { var i = INST.indexOf(key); if (i >= 0) return !!ext.c[i]; i = DRUM.indexOf(key); return i >= 0 ? !!ext.d[i] : false; }
+/* v8 (7 Dic): volume dei colori dal device/pannello (0–1, curva al quadrato come i fader) */
+function extGain(key) { var i = INST.indexOf(key); if (i < 0) return 1; var v = ext.v[i]; return v == null ? 1 : v * v; }
 function audible(key) { var m = ST.mix[key]; return !(m.mute || extMuted(key) || (soloOn() && !m.solo)); }
 function applyStrip(key) {
   var s = strips[key], m = ST.mix[key]; if (!s) return;
   var dc = driveCurve(m.drive); s.drive.curve = dc; s.drive.oversample = dc ? '2x' : 'none'; /* senza saturazione niente sovracampionamento: meno lavoro per la scheda audio */
   tc(s.hp.frequency, m.hp); tc(s.lo.gain, m.low); tc(s.mid.gain, m.mid); tc(s.mid.frequency, m.midF); tc(s.mid.Q, m.midQ); tc(s.hi.gain, m.high);
   s.comp.threshold.value = -m.comp * 32; s.comp.ratio.value = 1 + m.comp * 7; tc(s.make.gain, 1 + m.comp * .9);
-  tc(s.fader.gain, m.vol * m.vol * 1.3 * (1 - m.drive * .35)); tc(s.mute.gain, audible(key) ? 1 : 0);
+  tc(s.fader.gain, m.vol * m.vol * 1.3 * (1 - m.drive * .35)); tc(s.mute.gain, audible(key) ? extGain(key) : 0);
   if (s.pan.pan) tc(s.pan.pan, m.pan);
   tc(s.sr.gain, m.rev * .9 * (DRUM.indexOf(key) >= 0 ? .4 : 1)); tc(s.sd.gain, m.dly * .8); /* v8: le percussioni mandano al riverbero il 40 % di prima (erano troppo "lontane") */
 }
-function applyMutes() { CH.forEach(function (k) { if (strips[k]) tc(strips[k].mute.gain, audible(k) ? 1 : 0); }); }
+function applyMutes() { CH.forEach(function (k) { if (strips[k]) tc(strips[k].mute.gain, audible(k) ? extGain(k) : 0); }); }
 var revKey = '';
 function applyMaster() {
   if (!AC) return; var M = ST.master;
@@ -781,6 +783,7 @@ var CSS = '' +
 window.SOUND4 = {
   init: init, playNote: playNote, playDrum: playDrum, sonoBank: sonoBank, buildUI: buildUI, open: function () { toggle(true); }, toggle: toggle,
   setExtMute: function (kind, i, v) { ext[kind][i] = v; applyMutes(); drawStrips(); },
+  setExtVol: function (kind, i, v) { if (kind == 'c') { ext.v[i] = v; applyMutes(); } },
   setVolume: function (v) { ST.master.vol = v; applyMaster(); syncAll(); saveSoon(); }, tempoChanged: function () { applyMaster(); }, syncTune: syncTune,
   /* v6: per ricostruire il motore su un AudioContext nuovo (se quello vecchio si blocca o produce NaN) */
   reset: function () { AC = null; strips = {}; ksCache = {}; lastMidi = {}; revKey = ''; voiceEnds = []; SMP.gen++; if (SMP.state == 'loading' || SMP.state == 'partial') SMP.state = 'idle'; },
