@@ -582,6 +582,8 @@ input[type=range]::-moz-range-progress{height:11px;border-radius:99px 0 0 99px;b
           <div class="group"><span class="muted">Disegno sul device</span><div class="seg" role="radiogroup" aria-label="Disegno sul device" id="drawSeg">
             <button role="radio" data-free="0">Nei quadratini</button><button role="radio" data-free="1">Libero</button></div></div>
           <p class="muted" style="margin:0;font-size:12px">Nei quadratini: il segno va dritto nella riga e si vede a mattoncini. Libero: il segno resta com'è disegnato.</p>
+          <label class="row">Riverbero automatico dal colore <input type="checkbox" id="cAutoRev" checked></label>
+          <p class="muted" style="margin:0;font-size:12px">Più un colore riempie il foglio, più il suo strumento ha riverbero: nessun tratto = 0 %, metà foglio = 100 %.</p>
         </div>
       </div>
       <div class="card">
@@ -781,10 +783,11 @@ var S = {
   bars: 1, /* v8 (7 Dic): lunghezza del foglio nel tempo: 1 = 4/4, 2 = 8/4, 4 = 16/4 (la matrice si allunga insieme) */
   volC: new Array(NI).fill(1), /* v8 (7 Dic): volume 0–1 di ogni colore (mixer), 0 = muto */
   gridOn: false, /* v8 (7 Dic): griglia con i nomi delle note sul foglio del device a schermo */
-  freeDraw: false /* v8 (9 Dic): disegno sul device libero (true) o nei quadratini (false) */
+  freeDraw: false, /* v8 (9 Dic): disegno sul device libero (true) o nei quadratini (false) */
+  autoRev: true /* v8 (9 Dic): riverbero di ogni strumento = quanto c'è del suo colore sul foglio (50 % del foglio = 100 %) */
 };
 var TUNE_KEYS = ['key', 'scale', 'map', 'prog', 'follow', 'bassRoot', 'read', 'trattoPitch', 'div', 'swing', 'bpm', 'transpose', 'bars'];
-try { var saved = JSON.parse(localStorage.getItem('lettore-v7') || localStorage.getItem('lettore-v6-inkody') || '{}'); ['volume', 'sheet', 'camCtl', 'sens', 'warm', 'mode', 'full', 'hand', 'glide', 'volC', 'gridOn', 'freeDraw'].concat(TUNE_KEYS).forEach(function (k) { if (k in saved) S[k] = saved[k]; }); if (!saved.sv) S.sheet = 'inst'; if (!(saved.sv >= 3)) S.mode = 'sheet'; if (!(saved.sv >= 4)) S.trattoPitch = 'auto'; if (saved.ctl) S.ctl = saved.ctl; /* 25 Nov: di default fogli su base di cartone con angoli neri, niente marker */ } catch (e) {}
+try { var saved = JSON.parse(localStorage.getItem('lettore-v7') || localStorage.getItem('lettore-v6-inkody') || '{}'); ['volume', 'sheet', 'camCtl', 'sens', 'warm', 'mode', 'full', 'hand', 'glide', 'volC', 'gridOn', 'freeDraw', 'autoRev'].concat(TUNE_KEYS).forEach(function (k) { if (k in saved) S[k] = saved[k]; }); if (!saved.sv) S.sheet = 'inst'; if (!(saved.sv >= 3)) S.mode = 'sheet'; if (!(saved.sv >= 4)) S.trattoPitch = 'auto'; if (saved.ctl) S.ctl = saved.ctl; /* 25 Nov: di default fogli su base di cartone con angoli neri, niente marker */ } catch (e) {}
 S.scale = 0; /* all'apertura del sito la modalità suono è sempre Sole */
 if ([1, 2, 4].indexOf(S.bars) < 0) S.bars = 1;
 S.sheet = 'inst'; /* v8 (9 Dic): estensione fissa, 3 ottave per strumento; non si cambia più (niente menu, niente manopola) */
@@ -809,7 +812,7 @@ var PROGS = [
   { name: 'Lo-fi hip hop · IVmaj7 – iii7 – vi7 – Imaj7', ch: [[5, 'M7'], [4, 'm7'], [9, 'm7'], [0, 'M7']] },
   { name: 'Blues · I7 – IV7 – I7 – V7', ch: [[0, '7'], [5, '7'], [0, '7'], [7, '7']] }
 ];
-function saveTeacher() { try { var o = { sv: 4, ctl: S.ctl || null, volume: S.volume, sheet: S.sheet, camCtl: S.camCtl, sens: S.sens, warm: S.warm, mode: S.mode, full: S.full, hand: S.hand, glide: S.glide, volC: S.volC, gridOn: S.gridOn, freeDraw: S.freeDraw }; TUNE_KEYS.forEach(function (k) { o[k] = S[k]; }); localStorage.setItem('lettore-v7', JSON.stringify(o)); } catch (e) {} }
+function saveTeacher() { try { var o = { sv: 4, ctl: S.ctl || null, volume: S.volume, sheet: S.sheet, camCtl: S.camCtl, sens: S.sens, warm: S.warm, mode: S.mode, full: S.full, hand: S.hand, glide: S.glide, volC: S.volC, gridOn: S.gridOn, freeDraw: S.freeDraw, autoRev: S.autoRev }; TUNE_KEYS.forEach(function (k) { o[k] = S[k]; }); localStorage.setItem('lettore-v7', JSON.stringify(o)); } catch (e) {} }
 
 var committed = [], pending = [];
 /* v7: lo scheduler e il gemello leggono da PLAY (dal vivo, oppure lo slot della sequenza: vedi SEQ più sotto) */
@@ -1152,22 +1155,24 @@ function readSheet() {
   var satNoise = nOk ? qh(hS, nOk, .9) : .1;
   satTh = Math.max(.095, Math.min(.19 - S.sens * .08, satNoise * 1.4 + .035)); /* v8: parte da meno colore (verdi spenti, rossi rosati, pennarelli chiari, tratti sottili che sulla foto si mescolano con la carta) */
   bassTh = dark < .62 ? Math.max(base, Math.min(.62, (dark + .92) / 2 - .04)) : base;
-  handN = 0;
+  handN = 0; var covN = new Float32Array(NI), covT = 0;
   for (c = 0; c < COLS; c++) {
-    var cls = new Int8Array(ROWS).fill(-1), votes = new Uint8Array(ROWS), inked = 0, ok = true;
+    var cls = new Int8Array(ROWS).fill(-1), votes = new Uint8Array(ROWS), inked = 0, ok = true, colCov = new Float32Array(NI);
     for (r = 0; r < ROWS; r++) {
       var cnt = [0, 0, 0, 0, 0];
       for (k = 0; k < NK; k++) {
         var qj = (c * ROWS + r) * NK + k;
         if (!Qok[qj]) { ok = false; continue; }
-        var ci = classifyQ([Qh[qj], Qs[qj], Qv[qj]]); if (ci >= 0) cnt[ci]++;
+        var ci = classifyQ([Qh[qj], Qs[qj], Qv[qj]]); if (ci >= 0) { cnt[ci]++; colCov[ci]++; }
       }
       var best = -1, bv = 0;
       for (k = 0; k < NI; k++) if (cnt[k] > bv) { bv = cnt[k]; best = k; }
       cls[r] = best; votes[r] = bv; if (best >= 0) inked++;
     }
     if (!ok) continue;
-    if (inked > ROWS * 0.45) { pending[c].n = 0; handN++; continue; } /* probabilmente una mano sopra il foglio */
+    /* v8 (9 Dic): area di ogni colore per il riverbero automatico (con la camera salto le colonne dove c'è una mano; foto e disegni no: lì un colore pieno è colore) */
+    var handCol = inked > ROWS * 0.45; if (!handCol || source != 'cam') { for (k = 0; k < NI; k++) covN[k] += colCov[k] / NK; covT += ROWS; }
+    if (handCol) { pending[c].n = 0; handN++; continue; } /* probabilmente una mano sopra il foglio */
     var notes = [];
     for (var ins = 0; ins < NI; ins++) {
       var runs = [], start = -1, gap = 0, v = 0;
@@ -1191,6 +1196,15 @@ function readSheet() {
     if (S.debug) for (r = 0; r < ROWS; r++) if (cls[r] >= 0) debugPts.push([R.x + (c + .5) * cw, R.y + (r + .5) * rh, cls[r]]);
   }
   sheetHand = handN >= 3;
+  if (covT > ROWS * 8) autoRev(covN, covT);
+}
+/* v8 (9 Dic): riverbero automatico. Quota di foglio coperta da ogni colore (0–1), con la camera mediata nel tempo;
+   riverbero = quota / 0,5 (nessun tratto = 0 %, metà foglio dello stesso colore o più = 100 %) */
+var colCover = new Array(NI).fill(0);
+function autoRev(covN, covT) {
+  if (covN) for (var i = 0; i < NI; i++) { var f = Math.min(1, covN[i] / covT); colCover[i] = source == 'cam' ? colCover[i] + (f - colCover[i]) * .3 : f; }
+  if (!S.autoRev) return;
+  for (var j = 0; j < NI; j++) { var v = Math.round(Math.min(1, colCover[j] / .5) * 100) / 100; try { SOUND4.setAutoRev(L.instruments[j].key, v); } catch (e) {} }
 }
 
 /* (la lettura della matrice è nel motore più sotto, dopo la striscia) */
@@ -3726,6 +3740,7 @@ function buildUI() {
   [].forEach.call(document.querySelectorAll('#readSeg [data-read]'), function (b) { b.onclick = function () { setTuning('read', b.getAttribute('data-read')); }; });
   $('bAuto').onclick = function () { var on = S.trattoPitch != 'auto'; setTuning('trattoPitch', on ? 'auto' : 'scale'); if (on && S.read != 'tratto') setTuning('read', 'tratto'); toast(on ? 'Autotune acceso: i tratti suonano solo note giuste (per più armonia scegli un giro di accordi nel mixer)' : 'Autotune spento: il tratto scivola sulla scala'); };
   $('cGlide').checked = S.glide; $('cGlide').onchange = function () { S.glide = this.checked; saveTeacher(); };
+  $('cAutoRev').checked = S.autoRev; $('cAutoRev').onchange = function () { S.autoRev = this.checked; saveTeacher(); logEvent('riverbero automatico ' + (this.checked ? 'acceso' : 'spento')); if (S.autoRev) autoRev(); };
   $('cCamCtl').checked = false;
   $('rSens').value = S.sens; $('rSens').oninput = function () { S.sens = +this.value; saveTeacher(); };
   $('cWarm').checked = S.warm !== false; $('cWarm').onchange = function () { S.warm = this.checked; warmGain = null; grabbed = null; if (S.warm == false) logEvent('correzione luce gialla spenta'); else logEvent('correzione luce gialla accesa'); saveTeacher(); };
