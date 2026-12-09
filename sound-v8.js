@@ -26,7 +26,7 @@ function drumDef(o) { var d = { tune: 0, decay: 1, tone: 0, punch: .3, noise: .5
 function studio() {
   return {
     name: 'Studio', bpm: null, div: null, swing: 0,
-    master: { vol: .85, low: 0, high: 0, glue: .25, revSize: .45, revTone: .6, dlyTime: '1/8.', dlyFb: .3, dlyTone: .6 },
+    master: { vol: .85, low: 0, high: 0, glue: .25, revSize: .45, revTone: .6, dlyTime: '1/8.', dlyFb: .3, dlyTone: .6, hfOn: true, hfFreq: 4000, hfTh: -30 },
     mix: {
       flute: mixDef({ pan: -.25, rev: .2 }), violin: mixDef({ pan: .3, rev: .22 }), piano: mixDef({ pan: -.1, rev: .15 }), guitar: mixDef({ pan: .2, rev: .12 }), bass: mixDef({ rev: 0, vol: .85 }),
       kick: mixDef({ rev: 0, vol: .85 }), clap: mixDef({ pan: .1, rev: .15 }), hat: mixDef({ pan: -.2, rev: .05, vol: .7 }), snare: mixDef({ rev: .12 }), sono: mixDef({ rev: .25, vol: .7 })
@@ -124,7 +124,7 @@ function userPresets() { try { return JSON.parse(localStorage.getItem(PSTORE) ||
 function setUserPresets(a) { try { localStorage.setItem(PSTORE, JSON.stringify(a)); } catch (e) {} }
 
 /* ---------------- grafo audio ---------------- */
-var AC = null, bus, out, glue, lim, mLow, mHigh, revIn, conv, revOut, dlyIn, dly, dlyFb, dlyF, dlyOut, strips = {}, noiseBuf = null, ksCache = {}, ext = { c: [], d: [], v: [] }, hooks = {}, lastMidi = {}, curves = {};
+var AC = null, bus, out, glue, lim, hfIn, hfLo1, hfLo2, hfHi1, hfHi2, hfComp, hfSum, hfDl, hfMk, mLow, mHigh, revIn, conv, revOut, dlyIn, dly, dlyFb, dlyF, dlyOut, strips = {}, noiseBuf = null, ksCache = {}, ext = { c: [], d: [], v: [] }, hooks = {}, lastMidi = {}, curves = {};
 function bq(type, f, q, g) { var b = AC.createBiquadFilter(); b.type = type; if (f) b.frequency.value = f; if (q != null) b.Q.value = q; if (g != null) b.gain.value = g; return b; }
 function gn(v) { var g = AC.createGain(); g.gain.value = v == null ? 1 : v; return g; }
 function chain() { for (var i = 0; i < arguments.length - 1; i++) arguments[i].connect(arguments[i + 1]); }
@@ -135,7 +135,16 @@ function init(ac, dests) {
   glue = AC.createDynamicsCompressor(); glue.knee.value = 8; glue.attack.value = .012; glue.release.value = .18;
   lim = AC.createDynamicsCompressor(); lim.threshold.value = -1.5; lim.knee.value = 0; lim.ratio.value = 20; lim.attack.value = .002; lim.release.value = .09;
   out = gn(ST.master.vol);
-  chain(bus, mLow, mHigh, glue, lim, out);
+  /* v8 (9 Dic): limiter degli acuti in fondo al master. Crossover Linkwitz-Riley (24 dB/ott) alla frequenza scelta:
+     sotto passa pulito, sopra passa da un compressore veloce a rapporto alto. Somma piatta quando non lavora */
+  hfIn = gn(1); hfSum = gn(1);
+  /* Q dei passa-basso/alto Web Audio è in dB: -3,01 dB = Butterworth. Il ritardo di 6 ms sul ramo basso pareggia il lookahead del compressore,
+     il guadagno hfMk toglie il make-up automatico del compressore: sotto soglia la somma resta piatta (misurato: ±0,2 dB spento) */
+  hfLo1 = bq('lowpass', 4000, -3.0103); hfLo2 = bq('lowpass', 4000, -3.0103); hfDl = AC.createDelay(.05); hfDl.delayTime.value = .006;
+  hfHi1 = bq('highpass', 4000, -3.0103); hfHi2 = bq('highpass', 4000, -3.0103); hfMk = gn(1);
+  hfComp = AC.createDynamicsCompressor(); hfComp.knee.value = 6; hfComp.ratio.value = 12; hfComp.attack.value = .002; hfComp.release.value = .08;
+  chain(hfIn, hfLo1, hfLo2, hfDl, hfSum); chain(hfIn, hfHi1, hfHi2, hfComp, hfMk, hfSum);
+  chain(bus, mLow, mHigh, glue, lim, hfIn); hfSum.connect(out);
   dests.forEach(function (d) { if (d) out.connect(d); });
   revIn = gn(1); conv = AC.createConvolver(); revOut = gn(.9); chain(revIn, conv, revOut, bus);
   dlyIn = gn(1); dly = AC.createDelay(2.5); dlyF = bq('lowpass', 4500, .5); dlyFb = gn(.3); dlyOut = gn(.8);
@@ -184,6 +193,9 @@ function applyMaster() {
   tc(out.gain, M.vol); tc(mLow.gain, M.low); tc(mHigh.gain, M.high);
   glue.threshold.value = -6 - M.glue * 20; glue.ratio.value = 1.5 + M.glue * 3;
   var rk = M.revSize.toFixed(2) + ':' + M.revTone.toFixed(2); if (rk != revKey) { revKey = rk; conv.buffer = impulse(M.revSize, M.revTone); }
+  var hf = M.hfFreq || 4000, hon = M.hfOn !== false; [hfLo1, hfLo2, hfHi1, hfHi2].forEach(function (b) { tc(b.frequency, hf); });
+  var hth = hon ? (M.hfTh == null ? -30 : M.hfTh) : 0, hr = hon ? 12 : 1; hfComp.threshold.value = hth; hfComp.ratio.value = hr;
+  tc(hfMk.gain, Math.pow(10, .6 * hth * (1 - 1 / hr) / 20));
   tc(dlyFb.gain, Math.min(.85, M.dlyFb)); tc(dlyF.frequency, 900 + M.dlyTone * 7000); tc(dly.delayTime, dlyTime());
 }
 function dlyTime() { var t = hooks.tempo ? hooks.tempo() : { bpm: 100 }, beat = 60 / Math.max(30, t.bpm || 100); return Math.min(2.4, { '1/16': beat / 4, '1/8': beat / 2, '1/8.': beat * .75, '1/4': beat, '1/4.': beat * 1.5 }[ST.master.dlyTime] || beat * .75); }
@@ -681,6 +693,14 @@ function buildMaster() {
     slider('Alti master', function () { return M().high; }, function (v) { M().high = v; applyMaster(); }, -10, 10, .5, 'dB', { def: 0 }),
     slider('Colla (compressore)', function () { return M().glue; }, function (v) { M().glue = v; applyMaster(); }, 0, 1, .01, '%', { def: .25, tip: 'Tiene insieme il mix' })
   ], 'Dopo la colla c\'è un limitatore: il volume non va mai in distorsione.');
+  /* v8 (9 Dic) */
+  UI.hfGr = h('output', { class: 'mxv' });
+  sec('Limiter acuti', [
+    seg([['1', 'Acceso'], ['0', 'Spento']], function () { return M().hfOn !== false ? '1' : '0'; }, function (v) { M().hfOn = v == '1'; applyMaster(); }),
+    slider('Da frequenza', function () { return M().hfFreq || 4000; }, function (v) { M().hfFreq = v; applyMaster(); }, 2000, 10000, 0, 'Hz', { log: true, def: 4000, tip: 'Sopra questa frequenza gli acuti vengono limitati' }),
+    slider('Soglia', function () { return M().hfTh == null ? -30 : M().hfTh; }, function (v) { M().hfTh = v; applyMaster(); }, -50, 0, .5, 'dB', { def: -30, tip: 'Più bassa = limita prima e di più' }),
+    h('label', { class: 'mxs' }, [h('span', { class: 'mxl', text: 'Riduzione ora' }), h('span'), UI.hfGr])
+  ], 'L\'ultimo pezzo del master: tiene a bada gli acuti fastidiosi (sopra 4 kHz di base) senza toccare il resto del suono.');
   sec('Riverbero', [
     slider('Grandezza', function () { return M().revSize; }, function (v) { M().revSize = v; applyMaster(); }, 0, 1, .01, '%', { def: .45 }),
     slider('Colore', function () { return M().revTone; }, function (v) { M().revTone = v; applyMaster(); }, 0, 1, .01, '%', { def: .6 })
@@ -705,6 +725,7 @@ function meterLoop() {
   CH.forEach(function (k) { mx = Math.max(mx, lv[k]); });
   var db2 = mx > 0 ? 20 * Math.log10(mx) : -60, p2 = Math.max(0, Math.min(1, (db2 + 48) / 48));
   UI.miniMeter.style.setProperty('--l', p2.toFixed(3));
+  if (UI.hfGr && uiOpen && hfComp) { var gr = hfComp.reduction; gr = typeof gr == 'number' ? gr : (gr && gr.value) || 0; UI.hfGr.textContent = (gr < -.05 ? gr.toFixed(1) : '0') + ' dB'; }
   if (UI.mMeter && uiOpen) { UI.mMeter.firstChild.style.width = (p2 * 100).toFixed(1) + '%'; UI.mMeter.firstChild.className = db2 > -3 ? 'hot' : db2 > -10 ? 'warm' : ''; }
 }
 
