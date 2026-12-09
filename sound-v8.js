@@ -124,7 +124,7 @@ function userPresets() { try { return JSON.parse(localStorage.getItem(PSTORE) ||
 function setUserPresets(a) { try { localStorage.setItem(PSTORE, JSON.stringify(a)); } catch (e) {} }
 
 /* ---------------- grafo audio ---------------- */
-var AC = null, bus, out, glue, lim, hfIn, hfLo1, hfLo2, hfHi1, hfHi2, hfComp, hfSum, hfDl, hfMk, mLow, mHigh, revIn, conv, revOut, dlyIn, dly, dlyFb, dlyF, dlyOut, strips = {}, noiseBuf = null, ksCache = {}, ext = { c: [], d: [], v: [] }, hooks = {}, lastMidi = {}, curves = {};
+var AC = null, bus, out, glue, lim, hfIn, hfLo1, hfLo2, hfHi1, hfHi2, hfComp, hfSum, hfDl, hfMk, mLow, mHigh, revIn, conv, revOut, dlyIn, dly, dlyFb, dlyF, dlyOut, strips = {}, noiseBuf = null, ksCache = {}, ext = { c: [], d: [], v: [], ar: {} }, hooks = {}, lastMidi = {}, curves = {};
 function bq(type, f, q, g) { var b = AC.createBiquadFilter(); b.type = type; if (f) b.frequency.value = f; if (q != null) b.Q.value = q; if (g != null) b.gain.value = g; return b; }
 function gn(v) { var g = AC.createGain(); g.gain.value = v == null ? 1 : v; return g; }
 function chain() { for (var i = 0; i < arguments.length - 1; i++) arguments[i].connect(arguments[i + 1]); }
@@ -184,6 +184,7 @@ function applyStrip(key) {
   s.comp.threshold.value = -m.comp * 32; s.comp.ratio.value = 1 + m.comp * 7; tc(s.make.gain, 1 + m.comp * .9);
   tc(s.fader.gain, m.vol * m.vol * 1.3 * (1 - m.drive * .35)); tc(s.mute.gain, audible(key) ? extGain(key) : 0);
   if (s.pan.pan) tc(s.pan.pan, m.pan);
+  if (ext.ar[key] != null) m.rev = ext.ar[key]; /* v8 (9 Dic): riverbero automatico dal colore: vince su modalità suono e preset */
   tc(s.sr.gain, m.rev * .9 * (DRUM.indexOf(key) >= 0 ? .4 : 1)); tc(s.sd.gain, m.dly * .8); /* v8: le percussioni mandano al riverbero il 40 % di prima (erano troppo "lontane") */
 }
 function applyMutes() { CH.forEach(function (k) { if (strips[k]) tc(strips[k].mute.gain, audible(k) ? extGain(k) : 0); }); }
@@ -807,7 +808,7 @@ window.SOUND4 = {
   setExtVol: function (kind, i, v) { if (kind == 'c') { ext.v[i] = v; applyMutes(); } },
   /* v8 (9 Dic): riverbero automatico di uno strumento (0–1) deciso dalla quantità del suo colore sul foglio; aggiorna anche i cursori della scheda Canali */
   setAutoRev: function (key, v) {
-    var m = ST.mix[key]; if (!m || Math.abs(m.rev - v) < .005) return;
+    var m = ST.mix[key]; if (v == null) { delete ext.ar[key]; return; } ext.ar[key] = v; if (!m || Math.abs(m.rev - v) < .005) return;
     m.rev = v; applyStrip(key);
     if (!autoRevT) autoRevT = setTimeout(function () { autoRevT = 0; try { syncAll(); } catch (e) {} saveSoon(); }, 300);
   },
