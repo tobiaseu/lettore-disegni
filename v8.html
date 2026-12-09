@@ -760,8 +760,8 @@ input[type=range]::-moz-range-progress{height:11px;border-radius:99px 0 0 99px;b
 <script src="layout.js"></script>
 <script src="board.js"></script>
 <script src="layout-v2.js"></script>
-<script src="layout-v4.js"></script>
-<script src="sound-v8.js"></script>
+<script src="layout-v4.js?v=2026-12-09-2"></script>
+<script src="sound-v8.js?v=2026-12-09-2"></script> <!-- v8 (9 Dic): ?v= cambia a ogni modifica del motore audio, così il browser non tiene la copia vecchia -->
 <script>
 (function () {
 'use strict';
@@ -1205,7 +1205,8 @@ var colCover = new Array(NI).fill(0);
 function autoRev(covN, covT) {
   if (covN) for (var i = 0; i < NI; i++) { var f = Math.min(1, covN[i] / covT); colCover[i] = source == 'cam' ? colCover[i] + (f - colCover[i]) * .3 : f; }
   if (!S.autoRev) return;
-  for (var j = 0; j < NI; j++) { var v = Math.round(Math.min(1, colCover[j] / .5) * 100) / 100; try { SOUND4.setAutoRev(L.instruments[j].key, v); } catch (e) {} }
+  if (!SOUND4.setAutoRev) { if (!autoRev.warned) { autoRev.warned = true; console.warn('sound-v8.js vecchio in cache: ricarica la pagina'); toast('Il motore audio è una versione vecchia: ricarica la pagina (Cmd+Shift+R)'); } return; }
+  for (var j = 0; j < NI; j++) { var v = Math.round(Math.min(1, colCover[j] / .5) * 100) / 100; try { SOUND4.setAutoRev(L.instruments[j].key, v); } catch (e) { console.warn('riverbero automatico', e); } }
 }
 
 /* (la lettura della matrice è nel motore più sotto, dopo la striscia) */
