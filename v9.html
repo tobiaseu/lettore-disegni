@@ -560,7 +560,7 @@ input[type=range]::-moz-range-progress{height:11px;border-radius:99px 0 0 99px;b
       </div>
       <div class="card">
         <h3>Mixer colori</h3>
-        <p class="muted" style="margin:0 0 8px;font-size:12px">Volume con il cursore. Il riverbero di ogni colore = la sua quota delle note che stanno per suonare.</p>
+        <p class="muted" style="margin:0 0 8px;font-size:12px">Volume con il cursore. Il riverbero di ogni colore cresce con l'area del foglio che quel colore copre: metà foglio = 100 %.</p>
         <div class="vmix" id="mutesC"></div>
       </div>
       <div class="card">
@@ -599,8 +599,8 @@ input[type=range]::-moz-range-progress{height:11px;border-radius:99px 0 0 99px;b
           <div class="group"><span class="muted">Disegno sul device</span><div class="seg" role="radiogroup" aria-label="Disegno sul device" id="drawSeg">
             <button role="radio" data-free="0">Nei quadratini</button><button role="radio" data-free="1">Libero</button></div></div>
           <p class="muted" style="margin:0;font-size:12px">Nei quadratini: il segno va dritto nella riga e si vede a mattoncini. Libero: il segno resta com'è disegnato.</p>
-          <label class="row">Riverbero automatico dalle note <input type="checkbox" id="cAutoRev" checked></label>
-          <p class="muted" style="margin:0;font-size:12px">Il riverbero di ogni strumento è la quota delle sue note tra quelle che suonano: nessuna nota = 0 %, solo blu = piano 100 %.</p>
+          <label class="row">Riverbero automatico dall'area del colore <input type="checkbox" id="cAutoRev" checked></label>
+          <p class="muted" style="margin:0;font-size:12px">Più area del foglio copre un colore, più riverbero ha il suo strumento: niente colore = 0 %, metà foglio = 100 %, in proporzione.</p>
         </div>
       </div>
       <div class="card">
@@ -698,7 +698,7 @@ input[type=range]::-moz-range-progress{height:11px;border-radius:99px 0 0 99px;b
         <div class="prow"><span id="preCols" class="precols"></span><span class="pregrp"><button id="preErase" type="button" data-tool="erase" data-ic="eraser" aria-label="Gomma" title="Gomma"></button><button id="preClear" type="button" data-ic="trash" class="del" aria-label="Cancella tutto" title="Cancella tutti i tratti"></button></span><span class="pregrp"><button id="preUndo" type="button" data-ic="undo" title="Annulla l'ultimo tratto (Ctrl+Z)" aria-label="Annulla"></button><button id="preRedo" type="button" data-ic="redo" title="Avanti: ripristina il tratto annullato (Ctrl+Maiusc+Z)" aria-label="Avanti"></button></span></div>
         <small>Disegna sul foglio · clicca la matrice per il ritmo · START per ascoltare</small>
       </div></div>
-    <div id="rvStrip" role="group" aria-label="Riverbero dal colore"><span class="rvt">RIVERBERO<br><small>quota di note per colore</small></span></div>
+    <div id="rvStrip" role="group" aria-label="Riverbero dal colore"><span class="rvt">RIVERBERO<br><small>area del colore · metà foglio = 100%</small></span></div>
     <div class="twinfoot" hidden><span class="meta" id="twinMeta"></span><span class="hint">Comandi da questo schermo, dalla tastiera del computer o da una tastiera MIDI. L'audio esce dal computer.</span></div>
   </section>
 </main>
@@ -1226,38 +1226,60 @@ function rvLoop() {
   var box = $('mutesC'); if (!box || !box.children.length) return;
   for (var i = 0; i < NI; i++) {
     var ch = box.children[i], sc = $('rvStrip') && $('rvStrip').querySelectorAll('.rvc')[i]; if (!ch) continue;
-    var key = L.instruments[i].key, target = S.autoRev ? (noteTot ? noteCnt[i] / noteTot : 0) : (SOUND4.getRev ? SOUND4.getRev(key) : 0);
+    var key = L.instruments[i].key, target = S.autoRev ? Math.min(1, areaPct[i] / .5) : (SOUND4.getRev ? SOUND4.getRev(key) : 0);
     var prev = rvShow[i]; rvShow[i] += (target - rvShow[i]) * .18; if (Math.abs(target - rvShow[i]) < .002) rvShow[i] = target;
-    var pct = Math.round(rvShow[i] * 100);
-    if (ch._p === pct && ch._c === noteCnt[i] && ch._t === noteTot) continue; ch._p = pct; ch._c = noteCnt[i]; ch._t = noteTot;
+    var pct = Math.round(rvShow[i] * 100), ar = (areaPct[i] * 100).toFixed(1);
+    if (ch._p === pct && ch._c === ar) continue; ch._p = pct; ch._c = ar;
     ch.querySelector('.rvbar i').style.width = pct + '%'; ch.querySelector('.rvbar s').style.left = 'calc(' + Math.round(target * 100) + '% - 1px)';
     ch.querySelector('.rvbar').setAttribute('aria-valuenow', pct);
     ch.querySelector('.rvrow b').textContent = pct + '%';
-    ch.querySelector('.cov').textContent = S.autoRev ? 'note ' + ch._c + ' su ' + ch._t : 'manuale';
-    if (sc) { sc.querySelector('.rvbar i').style.width = pct + '%'; sc.querySelector('.rvbar s').style.left = 'calc(' + Math.round(target * 100) + '% - 1px)'; sc.querySelector('b').textContent = pct + '%'; sc.querySelector('small').textContent = S.autoRev ? 'note ' + ch._c + ' su ' + ch._t : 'manuale'; }
+    ch.querySelector('.cov').textContent = S.autoRev ? 'area ' + ar + '% del foglio' : 'manuale';
+    if (sc) { sc.querySelector('.rvbar i').style.width = pct + '%'; sc.querySelector('.rvbar s').style.left = 'calc(' + Math.round(target * 100) + '% - 1px)'; sc.querySelector('b').textContent = pct + '%'; sc.querySelector('small').textContent = S.autoRev ? 'area ' + ar + '%' : 'manuale'; }
     ch.classList.toggle('up', rvShow[i] > prev + .001);
   }
 }
+/* v9 (9 Dic, richiesta Tobia): riverbero di ogni colore = PERCENTUALE DI AREA del foglio coperta da quel colore.
+   0 % di area = 0 % di riverbero, cresce in proporzione, metà foglio (50 %) = 100 %.
+   Da dove viene l'area:
+   - disegno sul device (quadratini o libero): misurata ESATTA, pixel per pixel, ridisegnando i tratti (anche quello che stai facendo)
+     su una tela nascosta di 2 px per mm e contando i pixel di ogni colore (un tratto sopra un altro copre quello sotto);
+   - camera o foto: dai punti di lettura del foglio (64 × 120 caselle × 5 punti), con la camera mediata nel tempo.
+   Ricalcolo 10 volte al secondo (e a ogni tratto): tela 594 × 420, ~3 ms; sul Raspberry Pi 4 sta dentro il giro di lettura (5 al secondo). */
+var areaPct = new Array(NI).fill(0), camCover = new Array(NI).fill(0), areaSig = '', areaCv = null, areaDirty = true;
 function autoRev(covN, covT) {
-  if (covN) for (var i = 0; i < NI; i++) { var f = Math.min(1, covN[i] / covT); colCover[i] = source == 'cam' ? colCover[i] + (f - colCover[i]) * .3 : f; }
+  if (covN) for (var i = 0; i < NI; i++) { var f = Math.min(1, covN[i] / covT); camCover[i] = source == 'cam' ? camCover[i] + (f - camCover[i]) * .3 : f; }
+  areaTick();
+}
+function drawnArea() {
+  var R = L.read, K = 2, W = Math.round(R.w * K), Hh = Math.round(R.h * K);
+  if (!areaCv) { areaCv = document.createElement('canvas'); }
+  if (areaCv.width != W || areaCv.height != Hh) { areaCv.width = W; areaCv.height = Hh; }
+  var g = areaCv.getContext('2d', { willReadFrequently: true });
+  var KEYC = [[255, 0, 0], [0, 255, 0], [0, 0, 255], [255, 255, 0], [0, 255, 255]]; /* colore "di conteggio" per indice strumento */
+  g.clearRect(0, 0, W, Hh); g.lineCap = 'round'; g.lineJoin = 'round';
+  var list = PRE.strokes.slice(); if (PRE.live && !PRE.live.erase) list.push(PRE.live);
+  list.forEach(function (st) {
+    var i = -1; L.instruments.forEach(function (ins, j) { if (ins.key == st.c) i = j; }); if (i < 0 || !st.p || !st.p.length) return;
+    var w = (st.w || (st.c == 'bass' ? 3.4 : 3)) * K, col = 'rgb(' + KEYC[i].join(',') + ')';
+    g.lineCap = st.w ? 'butt' : 'round';
+    if (st.p.length == 1) { g.fillStyle = col; g.beginPath(); g.arc((st.p[0][0] - R.x) * K, (st.p[0][1] - R.y) * K, w * .55, 0, 7); g.fill(); return; }
+    g.strokeStyle = col; g.lineWidth = w; g.beginPath();
+    st.p.forEach(function (q, k) { var x = (q[0] - R.x) * K, y = (q[1] - R.y) * K; if (k) g.lineTo(x, y); else g.moveTo(x, y); }); g.stroke();
+  });
+  var d = g.getImageData(0, 0, W, Hh).data, cnt = new Array(NI).fill(0);
+  for (var p = 0; p < d.length; p += 4) { if (d[p + 3] < 128) continue; var r = d[p], gg = d[p + 1], b = d[p + 2], best = 0, bd = 1e9;
+    for (var j = 0; j < NI; j++) { var c = KEYC[j], dd = (r - c[0]) * (r - c[0]) + (gg - c[1]) * (gg - c[1]) + (b - c[2]) * (b - c[2]); if (dd < bd) { bd = dd; best = j; } } cnt[best]++; }
+  var tot = W * Hh; return cnt.map(function (n) { return n / tot; });
+}
+function areaTick(force) {
+  var fromDraw = PRE.edit && source != 'cam';
+  areaPct = fromDraw ? drawnArea() : camCover.slice();
+  var sig = areaPct.map(function (v) { return v.toFixed(4); }).join(',') + '|' + S.autoRev; if (!force && sig == areaSig) return; areaSig = sig;
   if (!S.autoRev) return;
-  if (!SOUND4.setAutoRev) { if (!autoRev.warned) { autoRev.warned = true; console.warn('sound-v8.js vecchio in cache: ricarica la pagina'); toast('Il motore audio è una versione vecchia: ricarica la pagina (Cmd+Shift+R)'); } return; }
-  noteRevTick(true); /* v9 (9 Dic): il riverbero ora viene dalle note lette, vedi sotto */
+  if (!SOUND4.setAutoRev) { if (!areaTick.warned) { areaTick.warned = true; toast('Il motore audio è una versione vecchia: ricarica la pagina (Cmd+Shift+R)'); } return; }
+  for (var j = 0; j < NI; j++) { try { SOUND4.setAutoRev(L.instruments[j].key, Math.round(Math.min(1, areaPct[j] / .5) * 1000) / 1000); } catch (e) { console.warn('riverbero dall\'area', e); } }
 }
-/* v9 (9 Dic, richiesta Tobia): riverbero di ogni colore = quota delle sue note tra tutte le note che il lettore sta per suonare
-   (le stesse che suonano: foglio letto o disegno della sequenza). Nessuna nota = 0 %, solo blu = piano 100 %, metà blu e metà rosso = 50 % e 50 %.
-   Una nota lunga conta per ogni colonna che occupa. Ricalcolo 10 volte al secondo: sul Raspberry Pi 4 la lettura del foglio va a 5 al secondo
-   (--fps 5, ~28 ms a lettura), contare le note di 64 colonne costa meno di 1 ms, quindi il riverbero è sempre pronto prima della nota. */
-var noteCnt = new Array(NI).fill(0), noteTot = 0, noteRevSig = '';
-function noteRevTick(force) {
-  var cols = PLAY.notes(), cnt = new Array(NI).fill(0), tot = 0;
-  for (var c = 0; c < cols.length; c++) { var col = cols[c]; if (!col) continue; for (var k = 0; k < col.length; k++) { var n = col[k]; if (n && n.i >= 0 && n.i < NI) { cnt[n.i]++; tot++; } } }
-  noteCnt = cnt; noteTot = tot;
-  var sig = cnt.join(',') + '|' + S.autoRev; if (!force && sig == noteRevSig) return; noteRevSig = sig;
-  if (!S.autoRev || !SOUND4.setAutoRev) return;
-  for (var j = 0; j < NI; j++) { try { SOUND4.setAutoRev(L.instruments[j].key, tot ? Math.round(cnt[j] / tot * 100) / 100 : 0); } catch (e) { console.warn('riverbero dalle note', e); } }
-}
-setInterval(noteRevTick, 100);
+setInterval(areaTick, 100);
 
 /* (la lettura della matrice è nel motore più sotto, dopo la striscia) */
 
@@ -3513,7 +3535,7 @@ document.addEventListener('keydown', function (e) {
   if (PRE.edit && (e.ctrlKey || e.metaKey) && !e.altKey && (e.key == 'z' || e.key == 'Z' || e.key == 'y' || e.key == 'Y')) { var t = e.target; if (t && /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)) return; e.preventDefault(); e.stopPropagation(); if (e.shiftKey || e.key == 'y' || e.key == 'Y') preRedo(); else preUndo(); }
 }, true);
 function preSnap() { PRE.redo = []; PRE.hist.push(JSON.stringify(PRE.strokes)); if (PRE.hist.length > 60) PRE.hist.shift(); }
-function preChanged() { PRE.dirty = true; preDrawAll(); clearTimeout(PRE.timer); PRE.timer = setTimeout(preRender, 220); }
+function preChanged() { PRE.dirty = true; preDrawAll(); try { areaTick(); } catch (e) {} clearTimeout(PRE.timer); PRE.timer = setTimeout(preRender, 220); }
 function preErase(p) {
   var n = PRE.strokes.length, k = PRE.strokes.filter(function (st) { return !st.p.some(function (q) { return Math.hypot(q[0] - p[0], q[1] - p[1]) < 4.5; }); });
   if (k.length != n) { if (!PRE.live.snap) { preSnap(); PRE.live.snap = true; } PRE.strokes = k; preChanged(); }
@@ -3532,6 +3554,7 @@ function preBindDraw() {
     if (PRE.live.erase) { preErase(q); return; }
     var l = PRE.live.p[PRE.live.p.length - 1]; if (Math.hypot(q[0] - l[0], q[1] - l[1]) < 1) return;
     PRE.live.p.push(q); preDrawAll();
+    if (S.autoRev && performance.now() - (PRE.areaT || 0) > 60) { PRE.areaT = performance.now(); areaTick(); } /* v9: area misurata subito, mentre disegni */
     if (S.autoRev && performance.now() - (PRE.liveT || 0) > 150) { PRE.liveT = performance.now(); preRender(); } /* v8 (9 Dic): mentre colori il foglio viene riletto, così il riverbero sale in tempo reale */
   });
   function up() {
@@ -3752,10 +3775,10 @@ function buildUI() {
     r.innerHTML = '<span class="dot" style="background:' + ins.color + '"></span><span>' + ins.name + '</span><input type="range" min="0" max="100" step="1" aria-label="Volume ' + ins.name + '"><b>100</b>';
     r.querySelector('input').oninput = function () { setVolC(i, this.value / 100, 'schermo'); };
     var rv = document.createElement('div'); rv.className = 'rvrow';
-    rv.innerHTML = '<span></span><span>Riverbero</span><div class="rvbar" role="meter" aria-valuemin="0" aria-valuemax="100" aria-label="Riverbero ' + ins.name + '"><i></i><s></s></div><b>0%</b><span></span><span></span><span class="cov">note 0 su 0</span>';
+    rv.innerHTML = '<span></span><span>Riverbero</span><div class="rvbar" role="meter" aria-valuemin="0" aria-valuemax="100" aria-label="Riverbero ' + ins.name + '"><i></i><s></s></div><b>0%</b><span></span><span></span><span class="cov">area 0.0% del foglio</span>';
     ch.appendChild(r); ch.appendChild(rv); $('mutesC').appendChild(ch);
     var sc = document.createElement('div'); sc.className = 'rvc'; sc.style.setProperty('--c', ins.color);
-    sc.innerHTML = '<span>' + ins.name + '</span><b>0%</b><div class="rvbar"><i></i><s></s></div><small>note 0 su 0</small>';
+    sc.innerHTML = '<span>' + ins.name + '</span><b>0%</b><div class="rvbar"><i></i><s></s></div><small>area 0.0%</small>';
     $('rvStrip').appendChild(sc); });
   requestAnimationFrame(rvLoop);
   [].forEach.call(document.querySelectorAll('#barsSeg [data-bars]'), function (b) { b.onclick = function () { setBars(+b.dataset.bars, 'schermo'); }; });
