@@ -763,7 +763,9 @@ input[type=range]::-moz-range-progress{height:11px;border-radius:99px 0 0 99px;b
 <script>
 (function () {
 'use strict';
-function LV2(h) { var l = LAYOUT_V2(h); l.scales = LAYOUT_V4(h).scales.slice(0, 6); /* Sole, Luna, Arcobaleno, Pioggia, Libero, Blues */
+function LV2(h) { var l = LAYOUT_V2(h), v4 = LAYOUT_V4(h).scales, by = function (n) { return v4.filter(function (x) { return x.name == n; })[0]; };
+  /* v8 (9 Dic): manopola MOOD = Sole, Luna, Blues, Deserto (Do minore armonica: Do Re Mib Fa Sol Lab Si), Libero sempre per ultimo. Tolte Arcobaleno e Pioggia */
+  l.scales = [by('Sole'), by('Luna'), by('Blues'), { name: 'Deserto', hint: 'minore armonica', color: '#C2410C', steps: [0, 2, 3, 5, 7, 8, 11] }, by('Libero')];
   /* v8 (7 Dic): il foglio si legge da bordo a bordo, senza margine: una sola griglia uguale su tutto l'A4 (camera e foto) */
   l.read = { x: l.sheet.x, y: l.sheet.y, w: l.sheet.w, h: l.sheet.h }; return l; }
 var READ_EDGE = 1.2; /* mm: i punti di lettura non escono dalla carta anche se il bordo trovato sbaglia di poco (il fondo scuro non diventa basso) */
@@ -3420,11 +3422,11 @@ function preRender() {
 }
 function preNew(beatIdx) {
   var b = beatIdx >= 0 ? BEATS[beatIdx] : null, n = PRE.list.length + 1;
-  preStart({ id: '', name: 'Nuovo preset ' + n, bpm: b ? b.bpm : 90, key: 0, scale: 2, div: 1, beat: b ? b.m.map(function (r) { return r.join(''); }) : null, strokes: [] });
+  preStart({ id: '', name: 'Nuovo preset ' + n, bpm: b ? b.bpm : 90, key: 0, scale: 0, div: 1, beat: b ? b.m.map(function (r) { return r.join(''); }) : null, strokes: [] });
 }
 function preStart(pr) {
   PRE.cur = JSON.parse(JSON.stringify(pr)); PRE.strokes = PRE.cur.strokes || []; PRE.hist = []; PRE.redo = []; PRE.dirty = false; PRE.live = null; PRE.edit = true; PRE.tool = 'flute';
-  S.scale = pr.scale == null ? 2 : pr.scale; S.key = pr.key || 0; S.div = pr.div || 1; S.bpm = pr.bpm || 90;
+  S.scale = pr.scale == null ? 0 : Math.max(0, Math.min(L.scales.length - 1, pr.scale | 0)); S.key = pr.key || 0; S.div = pr.div || 1; S.bpm = pr.bpm || 90;
   preSetGrid(pr.beat); renderUI();
   if ($('preName')) $('preName').value = PRE.cur.name;
   preDrawAll(); preUi(); preRender(); hideStart();
@@ -4644,7 +4646,7 @@ var SEQ = (function () {
   /* applico le impostazioni di uno slot (o quelle "dal vivo" salvate quando è partita la sequenza) */
   function applySettings(o) {
     var readWas = S.read, keyWas = S.key, scaleWas = S.scale;
-    TK.forEach(function (k) { if (o.tune && k in o.tune) S[k] = o.tune[k]; });
+    TK.forEach(function (k) { if (o.tune && k in o.tune) S[k] = o.tune[k]; }); if (!L.scales[S.scale]) S.scale = 0;
     if (S.read != readWas) { if (S.read != 'sonograf') stopSono(); fineHash = 0; finePrev = null; }
     if (S.key != keyWas || S.scale != scaleWas) stopSono();
     if (o.volC) { S.volC = o.volC.slice(); S.muteC = S.volC.map(function (v) { return v <= 0; }); } else if (o.muteC) { S.muteC = o.muteC.slice(); S.volC = S.muteC.map(function (m) { return m ? 0 : 1; }); } if (o.muteD) S.muteD = o.muteD.slice();
