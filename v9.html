@@ -560,7 +560,7 @@ input[type=range]::-moz-range-progress{height:11px;border-radius:99px 0 0 99px;b
       </div>
       <div class="card">
         <h3>Mixer colori</h3>
-        <p class="muted" style="margin:0 0 8px;font-size:12px">Volume con il cursore. Il riverbero sale da solo con la quantità di colore sul foglio.</p>
+        <p class="muted" style="margin:0 0 8px;font-size:12px">Volume con il cursore. Il riverbero di ogni colore = la sua quota delle note che stanno per suonare.</p>
         <div class="vmix" id="mutesC"></div>
       </div>
       <div class="card">
@@ -599,8 +599,8 @@ input[type=range]::-moz-range-progress{height:11px;border-radius:99px 0 0 99px;b
           <div class="group"><span class="muted">Disegno sul device</span><div class="seg" role="radiogroup" aria-label="Disegno sul device" id="drawSeg">
             <button role="radio" data-free="0">Nei quadratini</button><button role="radio" data-free="1">Libero</button></div></div>
           <p class="muted" style="margin:0;font-size:12px">Nei quadratini: il segno va dritto nella riga e si vede a mattoncini. Libero: il segno resta com'è disegnato.</p>
-          <label class="row">Riverbero automatico dal colore <input type="checkbox" id="cAutoRev" checked></label>
-          <p class="muted" style="margin:0;font-size:12px">Più un colore riempie il foglio, più il suo strumento ha riverbero: nessun tratto = 0 %, metà foglio = 100 %.</p>
+          <label class="row">Riverbero automatico dalle note <input type="checkbox" id="cAutoRev" checked></label>
+          <p class="muted" style="margin:0;font-size:12px">Il riverbero di ogni strumento è la quota delle sue note tra quelle che suonano: nessuna nota = 0 %, solo blu = piano 100 %.</p>
         </div>
       </div>
       <div class="card">
@@ -698,7 +698,7 @@ input[type=range]::-moz-range-progress{height:11px;border-radius:99px 0 0 99px;b
         <div class="prow"><span id="preCols" class="precols"></span><span class="pregrp"><button id="preErase" type="button" data-tool="erase" data-ic="eraser" aria-label="Gomma" title="Gomma"></button><button id="preClear" type="button" data-ic="trash" class="del" aria-label="Cancella tutto" title="Cancella tutti i tratti"></button></span><span class="pregrp"><button id="preUndo" type="button" data-ic="undo" title="Annulla l'ultimo tratto (Ctrl+Z)" aria-label="Annulla"></button><button id="preRedo" type="button" data-ic="redo" title="Avanti: ripristina il tratto annullato (Ctrl+Maiusc+Z)" aria-label="Avanti"></button></span></div>
         <small>Disegna sul foglio · clicca la matrice per il ritmo · START per ascoltare</small>
       </div></div>
-    <div id="rvStrip" role="group" aria-label="Riverbero dal colore"><span class="rvt">RIVERBERO<br><small>dal colore sul foglio</small></span></div>
+    <div id="rvStrip" role="group" aria-label="Riverbero dal colore"><span class="rvt">RIVERBERO<br><small>quota di note per colore</small></span></div>
     <div class="twinfoot" hidden><span class="meta" id="twinMeta"></span><span class="hint">Comandi da questo schermo, dalla tastiera del computer o da una tastiera MIDI. L'audio esce dal computer.</span></div>
   </section>
 </main>
@@ -1226,15 +1226,15 @@ function rvLoop() {
   var box = $('mutesC'); if (!box || !box.children.length) return;
   for (var i = 0; i < NI; i++) {
     var ch = box.children[i], sc = $('rvStrip') && $('rvStrip').querySelectorAll('.rvc')[i]; if (!ch) continue;
-    var key = L.instruments[i].key, target = S.autoRev ? Math.min(1, colCover[i] / .5) : (SOUND4.getRev ? SOUND4.getRev(key) : 0);
+    var key = L.instruments[i].key, target = S.autoRev ? (noteTot ? noteCnt[i] / noteTot : 0) : (SOUND4.getRev ? SOUND4.getRev(key) : 0);
     var prev = rvShow[i]; rvShow[i] += (target - rvShow[i]) * .18; if (Math.abs(target - rvShow[i]) < .002) rvShow[i] = target;
     var pct = Math.round(rvShow[i] * 100);
-    if (ch._p === pct && ch._c === Math.round(colCover[i] * 100)) continue; ch._p = pct; ch._c = Math.round(colCover[i] * 100);
+    if (ch._p === pct && ch._c === noteCnt[i] && ch._t === noteTot) continue; ch._p = pct; ch._c = noteCnt[i]; ch._t = noteTot;
     ch.querySelector('.rvbar i').style.width = pct + '%'; ch.querySelector('.rvbar s').style.left = 'calc(' + Math.round(target * 100) + '% - 1px)';
     ch.querySelector('.rvbar').setAttribute('aria-valuenow', pct);
     ch.querySelector('.rvrow b').textContent = pct + '%';
-    ch.querySelector('.cov').textContent = S.autoRev ? 'colore ' + ch._c + '%' : 'manuale';
-    if (sc) { sc.querySelector('.rvbar i').style.width = pct + '%'; sc.querySelector('.rvbar s').style.left = 'calc(' + Math.round(target * 100) + '% - 1px)'; sc.querySelector('b').textContent = pct + '%'; sc.querySelector('small').textContent = S.autoRev ? 'colore ' + ch._c + '%' : 'manuale'; }
+    ch.querySelector('.cov').textContent = S.autoRev ? 'note ' + ch._c + ' su ' + ch._t : 'manuale';
+    if (sc) { sc.querySelector('.rvbar i').style.width = pct + '%'; sc.querySelector('.rvbar s').style.left = 'calc(' + Math.round(target * 100) + '% - 1px)'; sc.querySelector('b').textContent = pct + '%'; sc.querySelector('small').textContent = S.autoRev ? 'note ' + ch._c + ' su ' + ch._t : 'manuale'; }
     ch.classList.toggle('up', rvShow[i] > prev + .001);
   }
 }
@@ -1242,8 +1242,22 @@ function autoRev(covN, covT) {
   if (covN) for (var i = 0; i < NI; i++) { var f = Math.min(1, covN[i] / covT); colCover[i] = source == 'cam' ? colCover[i] + (f - colCover[i]) * .3 : f; }
   if (!S.autoRev) return;
   if (!SOUND4.setAutoRev) { if (!autoRev.warned) { autoRev.warned = true; console.warn('sound-v8.js vecchio in cache: ricarica la pagina'); toast('Il motore audio è una versione vecchia: ricarica la pagina (Cmd+Shift+R)'); } return; }
-  for (var j = 0; j < NI; j++) { var v = Math.round(Math.min(1, colCover[j] / .5) * 100) / 100; try { SOUND4.setAutoRev(L.instruments[j].key, v); } catch (e) { console.warn('riverbero automatico', e); } }
+  noteRevTick(true); /* v9 (9 Dic): il riverbero ora viene dalle note lette, vedi sotto */
 }
+/* v9 (9 Dic, richiesta Tobia): riverbero di ogni colore = quota delle sue note tra tutte le note che il lettore sta per suonare
+   (le stesse che suonano: foglio letto o disegno della sequenza). Nessuna nota = 0 %, solo blu = piano 100 %, metà blu e metà rosso = 50 % e 50 %.
+   Una nota lunga conta per ogni colonna che occupa. Ricalcolo 10 volte al secondo: sul Raspberry Pi 4 la lettura del foglio va a 5 al secondo
+   (--fps 5, ~28 ms a lettura), contare le note di 64 colonne costa meno di 1 ms, quindi il riverbero è sempre pronto prima della nota. */
+var noteCnt = new Array(NI).fill(0), noteTot = 0, noteRevSig = '';
+function noteRevTick(force) {
+  var cols = PLAY.notes(), cnt = new Array(NI).fill(0), tot = 0;
+  for (var c = 0; c < cols.length; c++) { var col = cols[c]; if (!col) continue; for (var k = 0; k < col.length; k++) { var n = col[k]; if (n && n.i >= 0 && n.i < NI) { cnt[n.i]++; tot++; } } }
+  noteCnt = cnt; noteTot = tot;
+  var sig = cnt.join(',') + '|' + S.autoRev; if (!force && sig == noteRevSig) return; noteRevSig = sig;
+  if (!S.autoRev || !SOUND4.setAutoRev) return;
+  for (var j = 0; j < NI; j++) { try { SOUND4.setAutoRev(L.instruments[j].key, tot ? Math.round(cnt[j] / tot * 100) / 100 : 0); } catch (e) { console.warn('riverbero dalle note', e); } }
+}
+setInterval(noteRevTick, 100);
 
 /* (la lettura della matrice è nel motore più sotto, dopo la striscia) */
 
@@ -3738,10 +3752,10 @@ function buildUI() {
     r.innerHTML = '<span class="dot" style="background:' + ins.color + '"></span><span>' + ins.name + '</span><input type="range" min="0" max="100" step="1" aria-label="Volume ' + ins.name + '"><b>100</b>';
     r.querySelector('input').oninput = function () { setVolC(i, this.value / 100, 'schermo'); };
     var rv = document.createElement('div'); rv.className = 'rvrow';
-    rv.innerHTML = '<span></span><span>Riverbero</span><div class="rvbar" role="meter" aria-valuemin="0" aria-valuemax="100" aria-label="Riverbero ' + ins.name + '"><i></i><s></s></div><b>0%</b><span></span><span></span><span class="cov">colore 0%</span>';
+    rv.innerHTML = '<span></span><span>Riverbero</span><div class="rvbar" role="meter" aria-valuemin="0" aria-valuemax="100" aria-label="Riverbero ' + ins.name + '"><i></i><s></s></div><b>0%</b><span></span><span></span><span class="cov">note 0 su 0</span>';
     ch.appendChild(r); ch.appendChild(rv); $('mutesC').appendChild(ch);
     var sc = document.createElement('div'); sc.className = 'rvc'; sc.style.setProperty('--c', ins.color);
-    sc.innerHTML = '<span>' + ins.name + '</span><b>0%</b><div class="rvbar"><i></i><s></s></div><small>colore 0%</small>';
+    sc.innerHTML = '<span>' + ins.name + '</span><b>0%</b><div class="rvbar"><i></i><s></s></div><small>note 0 su 0</small>';
     $('rvStrip').appendChild(sc); });
   requestAnimationFrame(rvLoop);
   [].forEach.call(document.querySelectorAll('#barsSeg [data-bars]'), function (b) { b.onclick = function () { setBars(+b.dataset.bars, 'schermo'); }; });
