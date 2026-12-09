@@ -178,7 +178,7 @@ function applyStrip(key) {
   tc(s.sr.gain, m.rev * .9 * (DRUM.indexOf(key) >= 0 ? .4 : 1)); tc(s.sd.gain, m.dly * .8); /* v8: le percussioni mandano al riverbero il 40 % di prima (erano troppo "lontane") */
 }
 function applyMutes() { CH.forEach(function (k) { if (strips[k]) tc(strips[k].mute.gain, audible(k) ? extGain(k) : 0); }); }
-var revKey = '';
+var revKey = '', autoRevT = 0;
 function applyMaster() {
   if (!AC) return; var M = ST.master;
   tc(out.gain, M.vol); tc(mLow.gain, M.low); tc(mHigh.gain, M.high);
@@ -784,6 +784,12 @@ window.SOUND4 = {
   init: init, playNote: playNote, playDrum: playDrum, sonoBank: sonoBank, buildUI: buildUI, open: function () { toggle(true); }, toggle: toggle,
   setExtMute: function (kind, i, v) { ext[kind][i] = v; applyMutes(); drawStrips(); },
   setExtVol: function (kind, i, v) { if (kind == 'c') { ext.v[i] = v; applyMutes(); } },
+  /* v8 (9 Dic): riverbero automatico di uno strumento (0–1) deciso dalla quantità del suo colore sul foglio; aggiorna anche i cursori della scheda Canali */
+  setAutoRev: function (key, v) {
+    var m = ST.mix[key]; if (!m || Math.abs(m.rev - v) < .005) return;
+    m.rev = v; applyStrip(key);
+    if (!autoRevT) autoRevT = setTimeout(function () { autoRevT = 0; try { syncAll(); } catch (e) {} saveSoon(); }, 300);
+  },
   setVolume: function (v) { ST.master.vol = v; applyMaster(); syncAll(); saveSoon(); }, tempoChanged: function () { applyMaster(); }, syncTune: syncTune,
   /* v6: per ricostruire il motore su un AudioContext nuovo (se quello vecchio si blocca o produce NaN) */
   reset: function () { AC = null; strips = {}; ksCache = {}; lastMidi = {}; revKey = ''; voiceEnds = []; SMP.gen++; if (SMP.state == 'loading' || SMP.state == 'partial') SMP.state = 'idle'; },
