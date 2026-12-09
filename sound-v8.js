@@ -807,6 +807,7 @@ window.SOUND4 = {
   setExtMute: function (kind, i, v) { ext[kind][i] = v; applyMutes(); drawStrips(); },
   setExtVol: function (kind, i, v) { if (kind == 'c') { ext.v[i] = v; applyMutes(); } },
   /* v8 (9 Dic): riverbero automatico di uno strumento (0–1) deciso dalla quantità del suo colore sul foglio; aggiorna anche i cursori della scheda Canali */
+  getRev: function (key) { var m = ST.mix[key]; return m ? m.rev : 0; },
   setAutoRev: function (key, v) {
     var m = ST.mix[key]; if (v == null) { delete ext.ar[key]; return; } ext.ar[key] = v; if (!m || Math.abs(m.rev - v) < .005) return;
     m.rev = v; applyStrip(key);
