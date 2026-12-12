@@ -871,7 +871,11 @@ function homography(src, dst) {
 function proj(H, x, y) { var w = H[6] * x + H[7] * y + H[8]; return [(H[0] * x + H[1] * y + H[2]) / w, (H[3] * x + H[4] * y + H[5]) / w]; }
 
 /* ---------------- sorgente immagine ---------------- */
-var video = document.createElement('video'); video.setAttribute('playsinline', ''); video.muted = true;
+var video = document.createElement('video'); video.setAttribute('playsinline', ''); video.setAttribute('autoplay', ''); video.setAttribute('muted', ''); video.muted = true; video.autoplay = true;
+/* v9.1: il video sta nella pagina (minuscolo e quasi trasparente). Fuori dalla pagina Safari su iPhone/iPad può tenerlo fermo:
+   la camera risulta "accesa" ma non arriva nessuna immagine (schermo nero). */
+video.style.cssText = 'position:fixed;left:0;bottom:0;width:2px;height:2px;opacity:0.01;pointer-events:none;z-index:-1';
+(document.body || document.documentElement).appendChild(video);
 var frame = document.createElement('canvas'), fctx = frame.getContext('2d', { willReadFrequently: true });
 var small = document.createElement('canvas'), sctx = small.getContext('2d', { willReadFrequently: true });
 var source = null; /* 'cam' | 'image' */
@@ -912,7 +916,7 @@ function explainCameraError(e) {
   return camHelp('La camera non è partita (' + name + ').', ['Premi <b>Riprova</b>.', 'Se non va, apri la pagina in Safari (iPhone) o Chrome (Android).']);
 }
 function askCamera() {
-  initAudio(); wake(); setSrcMode(false);
+  initAudio(); wake(); setSrcMode(false); camLostN = 0;
   startCamera().then(function () { $('camHelp').hidden = true; hideStart(); }).catch(explainCameraError);
 }
 function startCamera(deviceId) {
@@ -926,10 +930,36 @@ function startCamera(deviceId) {
     if (e && (e.name == 'OverconstrainedError' || e.name == 'ConstraintNotSatisfiedError' || e.name == 'TypeError')) return open(deviceId ? { deviceId: deviceId } : { facingMode: 'environment' }).catch(function () { return open(true); });
     throw e;
   }).then(function (st) {
-    stream = st; video.srcObject = st; source = 'cam'; warmGain = null; wbPrevOk = false; H = null; findSheet(); srcLabel = ''; logEvent('camera accesa');
-    return video.play().catch(function () {}).then(function () { listCameras(); checkTorch(); });
+    stream = st; video.srcObject = st; source = 'cam'; warmGain = null; wbPrevOk = false; H = null; findSheet(); lastDetect = 0; lastStripTry = 0; srcLabel = ''; logEvent('camera accesa');
+    var tr = st.getVideoTracks()[0];
+    if (tr) tr.addEventListener('ended', function () { if (stream !== st) return; logEvent('camera staccata'); camLost(); });
+    return video.play().catch(function () {}).then(function () { camWatch(st); listCameras(); checkTorch(); });
   });
 }
+/* v9.1 · controllo che arrivino davvero le immagini: se dopo l'accensione il video resta fermo (succede con alcune webcam
+   del telefono, con Safari o dopo un cambio di camera) riprovo da solo: play, poi camera con impostazioni base, poi aiuto. */
+var camWatchT = null;
+function camWatch(st) {
+  clearTimeout(camWatchT); var tries = 0;
+  (function chk() {
+    camWatchT = setTimeout(function () {
+      if (stream !== st || source != 'cam') return;
+      if (video.readyState >= 2 && video.videoWidth > 0) return; /* immagini in arrivo: tutto ok */
+      tries++;
+      if (tries == 1) { video.play().catch(function () {}); chk(); return; }
+      if (tries == 2) { logEvent('camera ferma: la riaccendo con le impostazioni base'); stopStream();
+        navigator.mediaDevices.getUserMedia({ audio: false, video: true }).then(function (s2) { stream = s2; video.srcObject = s2; video.play().catch(function () {}); camWatch2(s2); }).catch(explainCameraError); return; }
+    }, 2500);
+  })();
+}
+function camWatch2(st) { clearTimeout(camWatchT); camWatchT = setTimeout(function () { if (stream === st && !(video.readyState >= 2 && video.videoWidth > 0)) camHelp('La camera è accesa ma non manda immagini.', ['Chiudi le altre app o schede che usano la camera.', 'Scegli un\'altra camera in Impostazioni › Camera, oppure premi <b>Riprova</b>.', 'Se usi il telefono come webcam, ricollegalo.']); }, 3000); }
+var camLostN = 0;
+function camLost() {
+  if (camLostN++ > 3) return camHelp('La camera si è staccata.', ['Ricollega la camera (o il telefono usato come webcam).', 'Premi <b>Riprova</b>.']);
+  toast('Camera staccata: la riaccendo');
+  setTimeout(function () { startCamera().catch(explainCameraError); }, 600);
+}
+document.addEventListener('visibilitychange', function () { if (!document.hidden && source == 'cam' && stream && video.paused) video.play().catch(function () {}); });
 var WIDE_RE = /ultra ?wide|ultra-wide|ultragrandangol|grandangol|0[.,]5\s?x|desk view/i, autoWideDone = false, userPickedCam = false;
 function listCameras() {
   if (!navigator.mediaDevices.enumerateDevices) return;
@@ -944,7 +974,7 @@ function listCameras() {
     /* la prima volta passo da solo al grandangolo, se il browser lo mostra come camera separata */
     if (!autoWideDone && !userPickedCam && wide && wide.deviceId != cur && !WIDE_RE.test(curLabel)) {
       autoWideDone = true;
-      startCamera(wide.deviceId).then(function () { toast('Uso il grandangolo: ' + wide.label); }).catch(function () {});
+      startCamera(wide.deviceId).then(function () { toast('Uso il grandangolo: ' + wide.label); }).catch(function () { logEvent('grandangolo non disponibile: torno alla camera di prima'); startCamera(cur).catch(function () { startCamera().catch(explainCameraError); }); });
     }
   });
 }
@@ -2386,6 +2416,8 @@ function stripPt(u, v) { return proj(strip.H, u, v); }
 
 /* ---------------- ciclo di lettura ---------------- */
 var readTimes = [], lastDetect = 0, readMs = 0, fullSig = '';
+/* v9.1 · aggancio più rapido: il foglio si cerca ogni 120 ms (prima 300) e basta vederlo 2 volte fermo (prima 3) */
+var SHEET_TRY_MS = 120, SHEET_CONFIRM = 2;
 var stripPending = false;
 function readLoop() {
   var t0 = performance.now();
@@ -2407,24 +2439,28 @@ function readLoop() {
       if (!L.read0) { L.read0 = L.read; L.read = { x: L.sheet.x, y: L.sheet.y, w: L.sheet.w, h: L.sheet.h }; } /* la foto è tutta foglio: stessa griglia da bordo a bordo */
       readSheet();
     } else if (S.mode == 'sheet') {
-      if (!sheetLock && manualPts == null && t0 - lastDetect > 300) {
+      if (!sheetLock && manualPts == null && t0 - lastDetect > SHEET_TRY_MS) {
         lastDetect = t0; var c = detectSheet();
+        /* v9.1: confronto gli angoli RIFINITI sui bordi veri (stabili al pixel). Quelli grezzi saltano di 10-40 px da una
+           ricerca all'altra (angolini, ombre, soglie diverse) e la conferma falliva più volte di fila: era la lentezza */
+        if (c && source == 'cam') c = refineQuad(c);
         if (c) {
-          var near = sheetCand && c.every(function (p, k) { return Math.hypot(p[0] - sheetCand[k][0], p[1] - sheetCand[k][1]) < frame.width / 80; });
+          var near = sheetCand && c.every(function (p, k) { return Math.hypot(p[0] - sheetCand[k][0], p[1] - sheetCand[k][1]) < frame.width / 50; });
           if (near) sheetCandN++; else { sheetCand = c; sheetCandN = 1; }
-          if (sheetCandN >= (source == 'image' ? 1 : 3)) { setSheetH(refineQuad(c)); sheetLock = true; toast('Foglio A4 trovato dai bordi: ora lo leggo'); logEvent('foglio A4 agganciato ai bordi · proporzioni ' + quadAspect(sheetCorners).toFixed(2) + ' (A4 1,41)'); }
+          if (sheetCandN >= (source == 'image' ? 1 : SHEET_CONFIRM)) { setSheetH(source == 'cam' ? c : refineQuad(c)); sheetLock = true; toast('Foglio A4 trovato dai bordi: ora lo leggo'); logEvent('foglio A4 agganciato ai bordi · proporzioni ' + quadAspect(sheetCorners).toFixed(2) + ' (A4 1,41)'); }
         } else sheetCandN = 0;
       }
       /* la matrice si cerca finché non è trovata, anche dopo il foglio */
-      if (!strip && manualPts == null && t0 - lastStripTry > (sheetLock ? 600 : 250)) {
+      if (!strip && manualPts == null && t0 - lastStripTry > (sheetLock ? 150 : 120)) {
         lastStripTry = t0;
         if (sheetLock) detectSheet(); else stripFound = pickStrip(stripCands, sheetCorners);
-        if (!stripFound && sheetLock && H) { stripMiss++; if (stripMiss >= (source == 'image' ? 1 : 4)) { stripFound = expectedStrip(); if (stripFound) logEvent('matrice cercata sopra/sotto il foglio (non si staccava dallo sfondo)'); } }
+        if (!stripFound && sheetLock && H) { stripMiss++; if (stripMiss >= (source == 'image' ? 1 : 2)) { stripFound = expectedStrip(); if (stripFound) logEvent('matrice cercata sopra/sotto il foglio (non si staccava dallo sfondo)'); } }
         else stripMiss = 0;
+        if (stripFound && source == 'cam') stripFound = refineQuad(stripFound); /* v9.1: come per il foglio, confronto gli angoli rifiniti */
         if (stripFound) {
-          var nearS = stripCand && stripFound.every(function (p, k) { return Math.hypot(p[0] - stripCand[k][0], p[1] - stripCand[k][1]) < frame.width / 80; });
+          var nearS = stripCand && stripFound.every(function (p, k) { return Math.hypot(p[0] - stripCand[k][0], p[1] - stripCand[k][1]) < frame.width / 50; });
           if (nearS) stripCandN++; else { stripCand = stripFound; stripCandN = 1; }
-          if (stripCandN >= (source == 'image' ? 1 : 2)) setupStrip(refineQuad(stripFound));
+          if (stripCandN >= (source == 'image' ? 1 : 2)) setupStrip(source == 'cam' ? stripFound : refineQuad(stripFound));
         } else stripCandN = 0;
       }
       /* striscia già agganciata: ogni 1,5 s controllo che non sia stata spostata (2 controlli di fila) */
@@ -2448,7 +2484,7 @@ function readLoop() {
       autoOrient();
       if (H) readSheet();
       if (strip && source == 'image') readStrip();
-      else if (strip && t0 - lastStripRead > 200) stripPending = true; /* matrice ~5 volte al secondo, nel giro subito dopo */
+      else if (strip && t0 - lastStripRead > 100) stripPending = true; /* v9.1: matrice ~10 volte al secondo (prima 5), nel giro subito dopo */
       /* v6: pulsantiera non letta */ /* striscia comandi sotto il foglio: la trovo con lo stesso piano dell'A4 */
     } else {
       if (!H || t0 - lastDetect > (source == 'image' ? 2000 : 350)) { detect(); lastDetect = t0; }
@@ -2461,7 +2497,9 @@ function readLoop() {
   }
   updateChips();
   /* v7: pausa adattiva tra le letture: se la lettura costa tanto (computer lento) lascio più respiro a musica e video */
-  setTimeout(readLoop, stripPending ? 8 : source == 'image' ? 250 : Math.max(50, Math.min(200, readMs * 1.4)));
+  /* v9.1: finché foglio o matrice non sono agganciati non aspetto: cerco subito di nuovo (aggancio in mezzo secondo) */
+  var hunting = source == 'cam' && S.mode == 'sheet' && !S.full && manualPts == null && (!sheetLock || !strip);
+  setTimeout(readLoop, stripPending ? 8 : source == 'image' ? 250 : hunting ? 15 : Math.max(50, Math.min(200, readMs * 1.4)));
 }
 function updateChips() {
   if (S.mode == 'sheet') {
