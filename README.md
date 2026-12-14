@@ -30,6 +30,21 @@ La fotocamera del telefono (o di un computer che usa il telefono come webcam) gu
 - **Cosa legge la camera**: [schema.html](https://tobiaseu.github.io/lettore-disegni/schema.html)
 - **Misure della base**: tutte in [layout.js](layout.js). Se cambi una misura, ristampa il modello.
 
+## Versione 10 (camera grandangolare vicina)
+
+`v10.html` = v9 + lettura con la camera Innomaker grandangolare (110-130°) a ~20 cm, centrale, puntata in basso:
+matrice subito sotto la camera, foglio A4 poco più avanti. Il grandangolo piega le rette "a barile".
+
+- **Lente**: modello a divisione con un solo numero k (centro = centro immagine). k si stima da solo dai bordi
+  della carta (foglio + matrice), che nella realtà sono dritti. Si salva nel browser (`lettore-v10-lente`).
+  Impostazioni › Camera: "Grandangolo" automatico oppure cursore a mano (0 = come la v9).
+- **Leggero per il Raspberry**: l'immagine non viene mai raddrizzata. Per ogni punto da leggere (6 per cella del foglio,
+  720×200 della matrice) la posizione nell'immagine si calcola una volta all'aggancio (mappa precalcolata) e poi ogni
+  lettura prende solo i pixel.
+- **Matrice dritta**: dopo prospettiva + lente, le colonne si riallineano "a gomma" sulle 3 righe grigie stampate tra
+  i gruppi e sui bordi della carta, così le forme cadono nella loro casella anche negli angoli dell'immagine.
+  Scheda Dati › "matrice raddrizzata": come la legge il programma.
+
 ## Versione 4 (fogli A5 sul tappetino verde)
 
 Niente base in cartone e niente marker: sul tappetino da taglio verde (A4 in verticale) la matrice sta sopra e il foglio A5 orizzontale sotto. La camera trova i due fogli dai bordi bianchi sul verde, anche se sono un po' storti o tagliati a mano.
