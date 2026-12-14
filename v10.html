@@ -627,6 +627,7 @@ input[type=range]::-moz-range-progress{height:11px;border-radius:99px 0 0 99px;b
       <div class="card">
         <h3>Camera e sorgente</h3>
         <label class="row">Camera <select id="selCam" class="btn"><option value="">Camera posteriore</option></select></label>
+        <label class="row"><span>Formato<br><span class="muted" id="camFmtHint">16:9 usa tutta la larghezza della camera</span></span><select id="selFmt" class="btn"><option value="16:9">16:9 largo</option><option value="4:3">4:3</option></select></label>
         <label class="row" id="rowTorch" hidden>Torcia del telefono <input type="checkbox" id="cTorch"></label>
         <label class="row" id="rowZoom" hidden><span>Zoom <b id="vZoom">1×</b><br><span class="muted" id="zoomHint"></span></span><input type="range" id="rZoom" min="1" max="2" step="0.1" value="1" aria-label="Zoom della camera"></label>
         <label class="row"><span>Grandangolo: raddrizza i bordi curvi<br><span class="muted" id="lensHint">automatico</span></span><input type="checkbox" id="cLensAuto" checked></label>
@@ -1023,7 +1024,8 @@ function askCamera() {
 function startCamera(deviceId) {
   stopStream();
   if (!window.isSecureContext || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return Promise.reject(new Error('unsupported'));
-  var size = { width: { ideal: 1440 }, height: { ideal: 1080 } };
+  /* v10.1: formato scelto in Impostazioni › Camera. 16:9 = tutta la larghezza del sensore (Innomaker), 4:3 = come prima */
+  var size = camFmt() == '4:3' ? { width: { ideal: 1440 }, height: { ideal: 1080 } } : { width: { ideal: 1920 }, height: { ideal: 1080 }, aspectRatio: { ideal: 16 / 9 } };
   var v1 = deviceId ? Object.assign({ deviceId: { exact: deviceId } }, size) : Object.assign({ facingMode: { ideal: 'environment' } }, size);
   function open(v) { return navigator.mediaDevices.getUserMedia({ audio: false, video: v }); }
   return open(v1).catch(function (e) {
@@ -1034,8 +1036,28 @@ function startCamera(deviceId) {
     stream = st; video.srcObject = st; source = 'cam'; warmGain = null; wbPrevOk = false; H = null; findSheet(); lastDetect = 0; lastStripTry = 0; srcLabel = ''; logEvent('camera accesa');
     var tr = st.getVideoTracks()[0];
     if (tr) tr.addEventListener('ended', function () { if (stream !== st) return; logEvent('camera staccata'); camLost(); });
-    return video.play().catch(function () {}).then(function () { camWatch(st); listCameras(); checkTorch(); });
+    return force169(tr).then(function () { return video.play().catch(function () {}); }).then(function () { camWatch(st); listCameras(); checkTorch(); camFmtHint(); });
   });
+}
+/* v10.1 · formato della camera. Alcune webcam USB ignorano la richiesta "ideale" e partono in 4:3:
+   in quel caso chiedo il 16:9 in modo esatto (1920×1080, poi 1280×720). Se la camera non lo ha, resta com'è. */
+var CAM_FMT_KEY = 'lettore-v10-formato';
+function camFmt() { try { return localStorage.getItem(CAM_FMT_KEY) || '16:9'; } catch (e) { return '16:9'; } }
+function camRes(tr) { var st = tr && tr.getSettings ? tr.getSettings() : {}; return [st.width || video.videoWidth || 0, st.height || video.videoHeight || 0]; }
+function force169(tr) {
+  if (!tr || !tr.applyConstraints || camFmt() != '16:9') return Promise.resolve();
+  var r = camRes(tr); if (r[0] && r[1] && r[0] / r[1] > 1.6) return Promise.resolve();
+  var tries = [[1920, 1080], [1280, 720], [1600, 900], [960, 540]];
+  function next(i) {
+    if (i >= tries.length) { logEvent('la camera non offre il 16:9: resta ' + r[0] + '×' + r[1]); return Promise.resolve(); }
+    return tr.applyConstraints({ width: { exact: tries[i][0] }, height: { exact: tries[i][1] } }).then(function () { logEvent('camera in 16:9 ' + tries[i][0] + '×' + tries[i][1]); }, function () { return next(i + 1); });
+  }
+  return next(0);
+}
+function camFmtHint() {
+  var el = document.getElementById('camFmtHint'); if (!el) return;
+  var tr = stream && stream.getVideoTracks()[0], r = camRes(tr);
+  el.textContent = source == 'cam' && r[0] ? 'adesso: ' + r[0] + '×' + r[1] + (r[0] / r[1] > 1.6 ? ' (16:9)' : r[0] / r[1] > 1.2 && camFmt() == '16:9' ? ' (4:3: la camera non dà di più)' : '') : '16:9 usa tutta la larghezza della camera';
 }
 /* v9.1 · controllo che arrivino davvero le immagini: se dopo l'accensione il video resta fermo (succede con alcune webcam
    del telefono, con Safari o dopo un cambio di camera) riprovo da solo: play, poi camera con impostazioni base, poi aiuto. */
@@ -3152,7 +3174,7 @@ function banner(msg) {
 }
 function drawView() {
   if (frame.width) {
-    if (view.width != frame.width || view.height != frame.height) { view.width = frame.width; view.height = frame.height; }
+    if (view.width != frame.width || view.height != frame.height) { view.width = frame.width; view.height = frame.height; view.style.aspectRatio = frame.width + ' / ' + frame.height; }
     vctx.drawImage(source == 'cam' && video.readyState >= 2 ? video : frame, 0, 0, view.width, view.height);
     vctx.fillStyle = 'rgba(5,8,12,.18)'; vctx.fillRect(0, 0, view.width, view.height);
   } else { vctx.fillStyle = '#05070a'; vctx.fillRect(0, 0, view.width, view.height); }
@@ -4046,6 +4068,9 @@ function buildUI() {
     setInterval(function () { if (document.activeElement !== $('rLens')) show(); }, 1000); show();
   })();
   $('rZoom').oninput = function () { setZoom(this.value); };
+  $('selFmt').value = camFmt();
+  $('selFmt').onchange = function () { try { localStorage.setItem(CAM_FMT_KEY, this.value); } catch (e) {} logEvent('formato camera ' + this.value); camFmtHint();
+    if (source == 'cam' && stream) { var t = stream.getVideoTracks()[0], id = t && t.getSettings ? t.getSettings().deviceId : ''; startCamera(id || undefined).then(function () { srcLabel = ''; hideStart(); }).catch(explainCameraError); } };
   $('selCam').onchange = function () { userPickedCam = true; startCamera(this.value).then(function () { srcLabel = ''; hideStart(); }).catch(explainCameraError); };
   $('filePhoto').onchange = function () { if (this.files[0]) { initAudioSafe(); S.patOverride = false; loadPhoto(this.files[0], function () { demoPick(true); }); srcLabel = this.files[0].name; hideStart(); this.value = ''; } };
   $('bCal').onclick = function () { padState = {}; knobState = {}; ctlRef = {}; resetCtlTrack(); railState = {}; toast('Pulsanti ricalibrati: tieni le mani lontane per un secondo'); };

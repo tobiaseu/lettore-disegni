@@ -38,6 +38,8 @@ matrice subito sotto la camera, foglio A4 poco più avanti. Il grandangolo piega
 - **Lente**: modello a divisione con un solo numero k (centro = centro immagine). k si stima da solo dai bordi
   della carta (foglio + matrice), che nella realtà sono dritti. Si salva nel browser (`lettore-v10-lente`).
   Impostazioni › Camera: "Grandangolo" automatico oppure cursore a mano (0 = come la v9).
+- **Formato 16:9** (v10.1): Impostazioni › Camera › Formato. Di default chiede 1920×1080 per usare tutta la larghezza del
+  sensore; se la webcam USB parte comunque in 4:3 lo richiede in modo esatto (1920×1080, poi 1280×720). Scelta salvata in `lettore-v10-formato`.
 - **Leggero per il Raspberry**: l'immagine non viene mai raddrizzata. Per ogni punto da leggere (6 per cella del foglio,
   720×200 della matrice) la posizione nell'immagine si calcola una volta all'aggancio (mappa precalcolata) e poi ogni
   lettura prende solo i pixel.
