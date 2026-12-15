@@ -30,6 +30,14 @@ La fotocamera del telefono (o di un computer che usa il telefono come webcam) gu
 - **Cosa legge la camera**: [schema.html](https://tobiaseu.github.io/lettore-disegni/schema.html)
 - **Misure della base**: tutte in [layout.js](layout.js). Se cambi una misura, ristampa il modello.
 
+## Versione 11 (camera a schermo intero)
+
+`v11.html` = v10 + pulsante **⛶ Schermo intero** in alto a destra sull'immagine della camera (o tasto **F**; Esc per uscire).
+La camera dal vivo riempie lo schermo e tutte le impostazioni spariscono. In schermo intero:
+- **Solo camera** (acceso di default): solo il video, a piena risoluzione, senza zone e note disegnate sopra.
+  Spento: si vedono anche zone, note e matrice riconosciute. Scelta salvata (`lettore-v11-pulito`).
+- I pulsanti spariscono da soli dopo 2,5 s senza muovere il mouse. La lettura e la musica continuano.
+
 ## Versione 10 (camera grandangolare vicina)
 
 `v10.html` = v9 + lettura con la camera Innomaker grandangolare (110-130°) a ~20 cm, centrale, puntata in basso:
