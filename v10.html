@@ -497,7 +497,7 @@ input[type=range]::-moz-range-progress{height:11px;border-radius:99px 0 0 99px;b
     <div class="ptitle"><h2 id="hTerm">Computer vision</h2><span class="sub" id="srcInfo" hidden>nessuna sorgente</span><button class="tbtn" id="bTbar" aria-expanded="false" title="Mostra o nascondi i pulsanti della visione" style="margin-left:auto">Opzioni ▾</button></div>
     <div class="backrow"><button type="button" id="bBackMode" hidden title="Torna alla scelta: preset, foto o camera live"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12H5M11.5 5.5 5 12l6.5 6.5"/></svg>Indietro</button></div>
     <div class="tbar" id="tbar" hidden>
-      <button class="btn" id="bRot" title="Ruota la camera di 180° (tasto G)" aria-pressed="false">Ruota 180°</button>
+      <button class="tbtn" id="bCamRot" title="Capovolge l'immagine della fotocamera (tasto G)" aria-pressed="false">Capovolgi camera</button>
       <select id="selMode" class="tsel" aria-label="Cosa deve cercare la camera">
         <option value="full">Foto = foglio A4 intero (v5)</option>
         <option value="sheet">Foglio A4 + matrice (senza base)</option>
@@ -629,7 +629,7 @@ input[type=range]::-moz-range-progress{height:11px;border-radius:99px 0 0 99px;b
         <h3>Camera e sorgente</h3>
         <label class="row">Camera <select id="selCam" class="btn"><option value="">Camera posteriore</option></select></label>
         <label class="row"><span>Formato<br><span class="muted" id="camFmtHint">16:9 usa tutta la larghezza della camera</span></span><select id="selFmt" class="btn"><option value="16:9">16:9 largo</option><option value="4:3">4:3</option></select></label>
-        <label class="row"><span>Ruota la camera di 180°<br><span class="muted">tasto G</span></span><input type="checkbox" id="cRot"></label>
+        <label class="row"><span>Capovolgi l'immagine della fotocamera<br><span class="muted">camera montata al contrario · tasto G</span></span><input type="checkbox" id="cRot"></label>
         <label class="row" id="rowTorch" hidden>Torcia del telefono <input type="checkbox" id="cTorch"></label>
         <label class="row" id="rowZoom" hidden><span>Zoom <b id="vZoom">1×</b><br><span class="muted" id="zoomHint"></span></span><input type="range" id="rZoom" min="1" max="2" step="0.1" value="1" aria-label="Zoom della camera"></label>
         <label class="row"><span>Grandangolo: raddrizza i bordi curvi<br><span class="muted" id="lensHint">automatico</span></span><input type="checkbox" id="cLensAuto" checked></label>
@@ -1049,9 +1049,9 @@ try { CAM_ROT = localStorage.getItem(CAM_ROT_KEY) == '1'; } catch (e) {}
 function setCamRot(on) {
   CAM_ROT = !!on; try { localStorage.setItem(CAM_ROT_KEY, CAM_ROT ? '1' : '0'); } catch (e) {}
   var c = document.getElementById('cRot'); if (c) c.checked = CAM_ROT;
-  var b = document.getElementById('bRot'); if (b) b.setAttribute('aria-pressed', CAM_ROT);
+  var b = document.getElementById('bCamRot'); if (b) b.setAttribute('aria-pressed', CAM_ROT);
   H = null; LENS.sides = {}; findSheet(); lastDetect = 0; lastStripTry = 0; /* riaggancio foglio e matrice sull'immagine girata */
-  toast(CAM_ROT ? 'Camera girata di 180°' : 'Camera dritta');
+  toast(CAM_ROT ? 'Immagine della fotocamera capovolta' : 'Immagine della fotocamera dritta');
 }
 function camFmt() { try { return localStorage.getItem(CAM_FMT_KEY) || '16:9'; } catch (e) { return '16:9'; } }
 function camRes(tr) { var st = tr && tr.getSettings ? tr.getSettings() : {}; return [st.width || video.videoWidth || 0, st.height || video.videoHeight || 0]; }
@@ -3188,7 +3188,8 @@ function banner(msg) {
 function drawView() {
   if (frame.width) {
     if (view.width != frame.width || view.height != frame.height) { view.width = frame.width; view.height = frame.height; view.style.aspectRatio = frame.width + ' / ' + frame.height; }
-    vctx.drawImage(source == 'cam' && video.readyState >= 2 ? video : frame, 0, 0, view.width, view.height);
+    if (source == 'cam' && video.readyState >= 2 && CAM_ROT) { vctx.save(); vctx.translate(view.width, view.height); vctx.rotate(Math.PI); vctx.drawImage(video, 0, 0, view.width, view.height); vctx.restore(); }
+    else vctx.drawImage(source == 'cam' && video.readyState >= 2 ? video : frame, 0, 0, view.width, view.height);
     vctx.fillStyle = 'rgba(5,8,12,.18)'; vctx.fillRect(0, 0, view.width, view.height);
   } else { vctx.fillStyle = '#05070a'; vctx.fillRect(0, 0, view.width, view.height); }
   if (manualPts) {
@@ -4081,9 +4082,9 @@ function buildUI() {
     setInterval(function () { if (document.activeElement !== $('rLens')) show(); }, 1000); show();
   })();
   $('rZoom').oninput = function () { setZoom(this.value); };
-  $('cRot').checked = CAM_ROT; $('bRot').setAttribute('aria-pressed', CAM_ROT);
+  $('cRot').checked = CAM_ROT; $('bCamRot').setAttribute('aria-pressed', CAM_ROT);
   $('cRot').onchange = function () { setCamRot(this.checked); };
-  $('bRot').onclick = function () { setCamRot(!CAM_ROT); };
+  $('bCamRot').onclick = function () { setCamRot(!CAM_ROT); };
   $('selFmt').value = camFmt();
   $('selFmt').onchange = function () { try { localStorage.setItem(CAM_FMT_KEY, this.value); } catch (e) {} logEvent('formato camera ' + this.value); camFmtHint();
     if (source == 'cam' && stream) { var t = stream.getVideoTracks()[0], id = t && t.getSettings ? t.getSettings().deviceId : ''; startCamera(id || undefined).then(function () { srcLabel = ''; hideStart(); }).catch(explainCameraError); } };
