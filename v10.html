@@ -497,6 +497,7 @@ input[type=range]::-moz-range-progress{height:11px;border-radius:99px 0 0 99px;b
     <div class="ptitle"><h2 id="hTerm">Computer vision</h2><span class="sub" id="srcInfo" hidden>nessuna sorgente</span><button class="tbtn" id="bTbar" aria-expanded="false" title="Mostra o nascondi i pulsanti della visione" style="margin-left:auto">Opzioni ▾</button></div>
     <div class="backrow"><button type="button" id="bBackMode" hidden title="Torna alla scelta: preset, foto o camera live"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12H5M11.5 5.5 5 12l6.5 6.5"/></svg>Indietro</button></div>
     <div class="tbar" id="tbar" hidden>
+      <button class="btn" id="bRot" title="Ruota la camera di 180° (tasto G)" aria-pressed="false">Ruota 180°</button>
       <select id="selMode" class="tsel" aria-label="Cosa deve cercare la camera">
         <option value="full">Foto = foglio A4 intero (v5)</option>
         <option value="sheet">Foglio A4 + matrice (senza base)</option>
@@ -628,6 +629,7 @@ input[type=range]::-moz-range-progress{height:11px;border-radius:99px 0 0 99px;b
         <h3>Camera e sorgente</h3>
         <label class="row">Camera <select id="selCam" class="btn"><option value="">Camera posteriore</option></select></label>
         <label class="row"><span>Formato<br><span class="muted" id="camFmtHint">16:9 usa tutta la larghezza della camera</span></span><select id="selFmt" class="btn"><option value="16:9">16:9 largo</option><option value="4:3">4:3</option></select></label>
+        <label class="row"><span>Ruota la camera di 180°<br><span class="muted">tasto G</span></span><input type="checkbox" id="cRot"></label>
         <label class="row" id="rowTorch" hidden>Torcia del telefono <input type="checkbox" id="cTorch"></label>
         <label class="row" id="rowZoom" hidden><span>Zoom <b id="vZoom">1×</b><br><span class="muted" id="zoomHint"></span></span><input type="range" id="rZoom" min="1" max="2" step="0.1" value="1" aria-label="Zoom della camera"></label>
         <label class="row"><span>Grandangolo: raddrizza i bordi curvi<br><span class="muted" id="lensHint">automatico</span></span><input type="checkbox" id="cLensAuto" checked></label>
@@ -1042,6 +1044,15 @@ function startCamera(deviceId) {
 /* v10.1 · formato della camera. Alcune webcam USB ignorano la richiesta "ideale" e partono in 4:3:
    in quel caso chiedo il 16:9 in modo esatto (1920×1080, poi 1280×720). Se la camera non lo ha, resta com'è. */
 var CAM_FMT_KEY = 'lettore-v10-formato';
+var CAM_ROT_KEY = 'lettore-v10-ruota', CAM_ROT = false;
+try { CAM_ROT = localStorage.getItem(CAM_ROT_KEY) == '1'; } catch (e) {}
+function setCamRot(on) {
+  CAM_ROT = !!on; try { localStorage.setItem(CAM_ROT_KEY, CAM_ROT ? '1' : '0'); } catch (e) {}
+  var c = document.getElementById('cRot'); if (c) c.checked = CAM_ROT;
+  var b = document.getElementById('bRot'); if (b) b.setAttribute('aria-pressed', CAM_ROT);
+  H = null; LENS.sides = {}; findSheet(); lastDetect = 0; lastStripTry = 0; /* riaggancio foglio e matrice sull'immagine girata */
+  toast(CAM_ROT ? 'Camera girata di 180°' : 'Camera dritta');
+}
 function camFmt() { try { return localStorage.getItem(CAM_FMT_KEY) || '16:9'; } catch (e) { return '16:9'; } }
 function camRes(tr) { var st = tr && tr.getSettings ? tr.getSettings() : {}; return [st.width || video.videoWidth || 0, st.height || video.videoHeight || 0]; }
 function force169(tr) {
@@ -1179,7 +1190,9 @@ function grab() {
   var sc = Math.min(1, 1600 / Math.max(w, h)); w = Math.round(w * sc); h = Math.round(h * sc);
   if (frame.width != w || frame.height != h) { frame.width = w; frame.height = h; }
   lensFrame(w, h);
-  fctx.drawImage(src, 0, 0, w, h);
+  /* v10.2: camera montata al contrario -> giro l'immagine di 180° qui, così tutta la lettura vede l'immagine già girata */
+  if (source == 'cam' && CAM_ROT) { fctx.save(); fctx.translate(w, h); fctx.rotate(Math.PI); fctx.drawImage(src, 0, 0, w, h); fctx.restore(); }
+  else fctx.drawImage(src, 0, 0, w, h);
   img = fctx.getImageData(0, 0, w, h);
   if (S.warm !== false && warmFix(img)) fctx.putImageData(img, 0, 0); /* così anche la ricerca dei bordi (che legge il canvas) vede la carta neutra */
   grabbed = source == 'image' ? stillImage : null;
@@ -4068,6 +4081,9 @@ function buildUI() {
     setInterval(function () { if (document.activeElement !== $('rLens')) show(); }, 1000); show();
   })();
   $('rZoom').oninput = function () { setZoom(this.value); };
+  $('cRot').checked = CAM_ROT; $('bRot').setAttribute('aria-pressed', CAM_ROT);
+  $('cRot').onchange = function () { setCamRot(this.checked); };
+  $('bRot').onclick = function () { setCamRot(!CAM_ROT); };
   $('selFmt').value = camFmt();
   $('selFmt').onchange = function () { try { localStorage.setItem(CAM_FMT_KEY, this.value); } catch (e) {} logEvent('formato camera ' + this.value); camFmtHint();
     if (source == 'cam' && stream) { var t = stream.getVideoTracks()[0], id = t && t.getSettings ? t.getSettings().deviceId : ''; startCamera(id || undefined).then(function () { srcLabel = ''; hideStart(); }).catch(explainCameraError); } };
@@ -4098,7 +4114,7 @@ function buildUI() {
     if ((e.key == ' ' || e.key == 'Enter') && e.target.tagName == 'BUTTON') return;
     var k = e.key, used = true;
     var sk = 'zxcv'.indexOf(k.toLowerCase()); if (k.length == 1 && sk >= 0) { e.preventDefault(); if (!e.repeat) { initAudioSafe(); SEQ.holdStart(sk, $('slot' + sk)); } return; } if (k == 'q' || k == 'Q') { SEQ.toggle(); return; }
-    if (k == ' ') { initAudioSafe(); togglePlay(); } else if (k == 'r' || k == 'R') { initAudioSafe(); restart(); } else if (k == 'w' || k == 'W') toggleMode(); else if (k == 'a' || k == 'A') toggleRec();
+    if (k == ' ') { initAudioSafe(); togglePlay(); } else if (k == 'r' || k == 'R') { initAudioSafe(); restart(); } else if (k == 'w' || k == 'W') toggleMode(); else if (k == 'a' || k == 'A') toggleRec(); else if (k == 'g' || k == 'G') setCamRot(!CAM_ROT);
     else if (k == 'ArrowUp') { S.bpm = Math.min(L.speedRange[1], S.bpm + 5); renderUI(); }
     else if (k == 'ArrowDown') { S.bpm = Math.max(L.speedRange[0], S.bpm - 5); renderUI(); }
     else if (k == 'ArrowRight') $('tUp').onclick(); else if (k == 'ArrowLeft') $('tDown').onclick();
