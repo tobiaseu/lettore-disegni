@@ -40,6 +40,7 @@ matrice subito sotto la camera, foglio A4 poco più avanti. Il grandangolo piega
   Impostazioni › Camera: "Grandangolo" automatico oppure cursore a mano (0 = come la v9).
 - **Formato 16:9** (v10.1): Impostazioni › Camera › Formato. Di default chiede 1920×1080 per usare tutta la larghezza del
   sensore; se la webcam USB parte comunque in 4:3 lo richiede in modo esatto (1920×1080, poi 1280×720). Scelta salvata in `lettore-v10-formato`.
+- **Ruota 180°** (v10.2): pulsante in Opzioni, casella in Impostazioni › Camera o tasto G. Gira l'immagine della camera prima della lettura (`lettore-v10-ruota`).
 - **Leggero per il Raspberry**: l'immagine non viene mai raddrizzata. Per ogni punto da leggere (6 per cella del foglio,
   720×200 della matrice) la posizione nell'immagine si calcola una volta all'aggancio (mappa precalcolata) e poi ogni
   lettura prende solo i pixel.
