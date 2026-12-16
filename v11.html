@@ -543,7 +543,8 @@ body.fsOn{overflow:hidden}
         <button class="tbtn" id="bFind" title="Cerca di nuovo il foglio A4 e la matrice">Cerca tutti e due</button>
         <button class="tbtn" id="bFindSheet" title="Cerca di nuovo solo il foglio A4, la matrice resta">Solo A4</button>
         <button class="tbtn" id="bFindStrip" title="Cerca di nuovo solo la matrice, il foglio A4 resta">Solo matrice</button>
-        <button class="tbtn" id="bCorners" title="Clicca tu i 4 angoli della matrice e i 4 del foglio A4 (tasto K). Restano salvati">Angoli a mano</button>
+        <button class="tbtn" id="bCorners" title="Clicca tu i 4 angoli della matrice (tasto K). Restano salvati">Angoli matrice</button>
+        <button class="tbtn" id="bCornersA4" title="Clicca tu i 4 angoli del foglio A4 (tasto J). Restano salvati">Angoli A4</button>
         <button class="tbtn" id="bRot">Ruota 180°</button>
         <button class="tbtn" id="bCtl" title="Clicca sull'immagine della camera il centro di START · STOP, RESTART e SPEED">Segna comandi</button>
       </span>
@@ -564,7 +565,8 @@ body.fsOn{overflow:hidden}
         </div>
         <div class="fsr">
           <button class="bSave" title="Salva il disegno che sta suonando: MP3 + MP4, 4 giri">● SALVA <span class="saveN"></span></button>
-          <button class="fsOnly" id="bFsCorners" title="Segna a mano i 4 angoli della matrice e i 4 del foglio A4 (tasto K)">⌜⌟ Angoli</button>
+          <button class="fsOnly" id="bFsCorners" title="Segna a mano i 4 angoli della matrice (tasto K)">⌜⌟ Matrice</button>
+          <button class="fsOnly" id="bFsCornersA4" title="Segna a mano i 4 angoli del foglio A4 (tasto J)">⌜⌟ A4</button>
           <button class="fsOnly" id="bFsSet" aria-pressed="false" title="Apre e chiude le impostazioni">☰ Impostazioni</button>
           <button class="fsOnly" id="bClean" aria-pressed="true" title="Mostra o nasconde zone e note disegnate sopra la camera">Solo camera</button>
           <button id="bFull" title="Camera a schermo intero (tasto F, Esc per uscire)">⛶ Schermo intero</button>
@@ -1256,7 +1258,7 @@ function grab() {
   else fctx.drawImage(src, 0, 0, w, h);
   img = fctx.getImageData(0, 0, w, h);
   if (S.warm !== false && warmFix(img)) fctx.putImageData(img, 0, 0); /* così anche la ricerca dei bordi (che legge il canvas) vede la carta neutra */
-  if (BRK.mask && sheetLock) brkMaskImg(img); /* v11.2: gli angoli neri (e i magneti) non sono note né forme: li sbianco solo nell'immagine che si legge */
+  if ((BRK.mask && sheetLock) || MAN.on.strip || MAN.on.sheet) brkMaskImg(img); /* v11.2: gli angoli neri (e i magneti) non sono note né forme: li sbianco solo nell'immagine che si legge */
   grabbed = source == 'image' ? stillImage : null;
   return true;
 }
@@ -1813,8 +1815,8 @@ function readControls() {
 /* ---------------- modalità solo foglio ---------------- */
 /* v11.2 · angoli a mano: 4 clic sulla matrice + 4 sul foglio, nominati come li vede chi sta davanti al dispositivo
    (matrice sopra, foglio sotto). Restano salvati: al prossimo avvio della camera si riusano da soli */
-var MAN = { on: false, q: null, applied: false }, MAN_KEY = 'lettore-v11-angoli';
-try { MAN.q = JSON.parse(localStorage.getItem(MAN_KEY) || 'null'); } catch (e) {}
+var MAN = { kind: null, q: { strip: null, sheet: null }, on: { strip: false, sheet: false }, box: { strip: [], sheet: [] } }, MAN_KEY = 'lettore-v11-angoli2';
+try { var mq0 = JSON.parse(localStorage.getItem(MAN_KEY) || 'null'); if (mq0) MAN.q = { strip: mq0.strip || null, sheet: mq0.sheet || null }; } catch (e) {}
 var stripMiss = 0, lastShapes = [], sheetLock = false, sheetCand = null, sheetCandN = 0, manualPts = null, rot180 = false, sheetCorners = null, stripFound = null;
 function otsu(hist, total) {
   var sum = 0, i; for (i = 0; i < 256; i++) sum += i * hist[i];
@@ -1839,7 +1841,7 @@ var DET_W = 640; /* risoluzione della ricerca dei fogli: abbastanza per una stri
 var stripBrkReg = null;
 function brkMaskImg(im) {
   var d = im.data, W = im.width, Hh = im.height;
-  BRK.mask.forEach(function (b) {
+  (BRK.mask || []).concat(MAN.box.strip, MAN.box.sheet).forEach(function (b) { /* + angoli segnati a mano */
     var x0 = Math.max(0, b[0] | 0), y0 = Math.max(0, b[1] | 0), x1 = Math.min(W - 1, Math.ceil(b[2])), y1 = Math.min(Hh - 1, Math.ceil(b[3])), x, y, i, rs = [], gs = [], bs = [];
     if (x1 <= x0 || y1 <= y0) return;
     /* colore della carta/base intorno: mediana del bordo del riquadro (il più chiaro della metà) */
@@ -2315,7 +2317,7 @@ function autoOrient() {
 }
 function orient(c) { return rot180 ? [c[2], c[3], c[0], c[1]] : c; }
 function setSheetH(c) {
-  if (c && c.brk && BRK.mask && img) brkMaskImg(img);
+  if (c && c.brk && img) brkMaskImg(img);
   var S0 = L.sheet; sheetCorners = c;
   H = (S.full && S.mode == 'sheet' ? homography : homoI)([[S0.x, S0.y], [S0.x + S0.w, S0.y], [S0.x + S0.w, S0.y + S0.h], [S0.x, S0.y + S0.h]], orient(c)); /* v10: foto = A4 intero, niente lente */
   mkSeen = performance.now();
@@ -2334,32 +2336,30 @@ function manNames() {
   var kid = ['in alto a sinistra', 'in alto a destra', 'in basso a destra', 'in basso a sinistra'];
   return kid;
 }
-function manStart() { manualPts = []; toast('Angoli a mano: prima i 4 della MATRICE, poi i 4 del FOGLIO A4 · Esc annulla, ⌫ torna indietro'); logEvent('angoli a mano: inizio'); }
-function manApply(q, save) {
-  if (!q || !q.strip || !q.sheet || !img) return false;
-  if (q.W && (q.W != img.width || q.Hh != img.height)) { var fx = img.width / q.W, fy = img.height / q.Hh; q = { strip: q.strip.map(function (p) { return [p[0] * fx, p[1] * fy]; }), sheet: q.sheet.map(function (p) { return [p[0] * fx, p[1] * fy]; }), W: img.width, Hh: img.height }; }
-  findSheet(); MAN.on = true; MAN.applied = true; rot180 = false;
-  var sq = quadOrder(q.sheet), mq = quadOrder(q.strip); sq.brk = true; mq.brk = true; mq.manual = true;
-  /* gli angoli neri (e i magneti) stanno proprio dove ho cliccato: li copro nell'immagine letta, come in automatico */
-  var rM = img.width * .03;
-  function outBox(P) { var cx = 0, cy = 0; P.forEach(function (p) { cx += p[0] / 4; cy += p[1] / 4; });
-    return P.map(function (p) { var dx = p[0] - cx, dy = p[1] - cy, l = Math.hypot(dx, dy) || 1, x = p[0] + dx / l * rM * .7, y = p[1] + dy / l * rM * .7; return [x - rM, y - rM, x + rM, y + rM]; }); } /* spostato verso fuori: l'angolo nero sta fuori dalla carta */
-  /* se vicino al clic c'è un angolo nero riconosciuto, prendo il suo vertice (preciso al pixel) e copro tutta la sua L con il magnete */
-  var cands = []; try { var k0 = LENS.k; brkDetect(); LENS.k = k0; cands = BRK.pts || []; } catch (e) {}
-  function snapQ(P) { var ob = outBox(P), boxes = [];
-    var Q = P.map(function (p, i) { var best = null, bd = img.width * .035;
-      cands.forEach(function (L) { var d = Math.hypot(L.p[0] - p[0], L.p[1] - p[1]); if (d < bd) { bd = d; best = L; } });
-      if (!best) { boxes.push(ob[i]); return p.slice(); }
-      var b = best.box, mw = (b[2] - b[0]) * .3 + 3, mh = (b[3] - b[1]) * .3 + 3; boxes.push([b[0] - mw, b[1] - mh, b[2] + mw, b[3] + mh]); return best.p.slice(); });
-    return { q: Q, boxes: boxes }; }
-  var sS = snapQ(q.sheet), sM = snapQ(q.strip);
-  sq = quadOrder(sS.q); mq = quadOrder(sM.q); sq.brk = true; mq.brk = true; mq.manual = true;
-  BRK.mask = sM.boxes.concat(sS.boxes);
-  setSheetH(sq); sheetLock = true; stripFound = mq; setupStrip(mq);
-  if (save) { MAN.q = { strip: q.strip, sheet: q.sheet, W: img.width, Hh: img.height }; try { localStorage.setItem(MAN_KEY, JSON.stringify(MAN.q)); } catch (e) {} }
+/* matrice e foglio A4 separati: ognuno con i suoi 4 clic, salvato a parte */
+function manStart(kind) { manualPts = []; MAN.kind = kind; toast('Clicca i 4 angoli ' + (kind == 'strip' ? 'della MATRICE' : 'del FOGLIO A4') + ' · Esc annulla, ⌫ toglie l\'ultimo'); logEvent('angoli a mano ' + (kind == 'strip' ? 'matrice' : 'A4') + ': inizio'); }
+function manSnap(P) {
+  /* se vicino al clic c'è un angolo nero riconosciuto prendo il suo vertice (preciso al pixel) e copro tutta la sua L con il
+     magnete; se no copro un quadrato spostato verso fuori (l'angolo nero sta fuori dalla carta) */
+  var rM = img.width * .03, cx = 0, cy = 0, cands = [], boxes = [];
+  P.forEach(function (p) { cx += p[0] / 4; cy += p[1] / 4; });
+  try { var k0 = LENS.k, m0 = BRK.mask; brkDetect(); LENS.k = k0; BRK.mask = m0; cands = BRK.pts || []; } catch (e) {}
+  var Q = P.map(function (p) { var best = null, bd = img.width * .035;
+    cands.forEach(function (L) { var d = Math.hypot(L.p[0] - p[0], L.p[1] - p[1]); if (d < bd) { bd = d; best = L; } });
+    if (!best) { var dx = p[0] - cx, dy = p[1] - cy, l = Math.hypot(dx, dy) || 1, x = p[0] + dx / l * rM * .7, y = p[1] + dy / l * rM * .7; boxes.push([x - rM, y - rM, x + rM, y + rM]); return p.slice(); }
+    var b = best.box, mw = (b[2] - b[0]) * .3 + 3, mh = (b[3] - b[1]) * .3 + 3; boxes.push([b[0] - mw, b[1] - mh, b[2] + mw, b[3] + mh]); return best.p.slice(); });
+  var q = quadOrder(Q); q.brk = true; return { q: q, boxes: boxes };
+}
+function manApply(kind, rec, save) {
+  if (!rec || !rec.p || !img) return false;
+  var fx = rec.W ? img.width / rec.W : 1, fy = rec.Hh ? img.height / rec.Hh : 1, P = rec.p.map(function (p) { return [p[0] * fx, p[1] * fy]; });
+  var r = manSnap(P); MAN.on[kind] = true; MAN.box[kind] = r.boxes; BRK.mask = MAN.box.strip.concat(MAN.box.sheet);
+  if (kind == 'sheet') { findSheetOnly(); rot180 = false; orientSig = ''; setSheetH(r.q); sheetLock = true; }
+  else { findStripOnly(); r.q.manual = true; stripFound = r.q; setupStrip(r.q); MAN.ver = LENS.ver; }
+  if (save) { MAN.q[kind] = { p: P, W: img.width, Hh: img.height }; try { localStorage.setItem(MAN_KEY, JSON.stringify(MAN.q)); } catch (e) {} }
   return true;
 }
-function manClear() { MAN.on = false; MAN.applied = false; MAN.q = null; try { localStorage.removeItem(MAN_KEY); } catch (e) {} }
+function manClear(kind) { (kind ? [kind] : ['strip', 'sheet']).forEach(function (k) { MAN.on[k] = false; MAN.q[k] = null; MAN.box[k] = []; }); BRK.mask = MAN.box.strip.concat(MAN.box.sheet); if (!BRK.mask.length) BRK.mask = null; try { localStorage.setItem(MAN_KEY, JSON.stringify(MAN.q)); } catch (e) {} }
 function findSheetOnly() { sheetLock = false; sheetCand = null; sheetCandN = 0; H = null; sheetCorners = null; lastDetect = 0; committed.forEach(function (c, i) { committed[i] = []; }); }
 function findStripOnly() { strip = null; MX = null; stripCand = null; stripCandN = 0; lastStripTry = 0; for (var i = 0; i < ND; i++) grid[i].fill(false); }
 function findSheet() { BRK.mask = null; fullSig = ''; rotManual = false; orientSig = ''; sheetLock = false; sheetCand = null; sheetCandN = 0; H = null; sheetCorners = null; strip = null; stripCand = null; stripCandN = 0; if (!S.patOverride) for (var i = 0; i < ND; i++) grid[i].fill(false); }
@@ -2496,7 +2496,7 @@ function setupStrip(c) {
   var fromBrk = !!(c && c.brk); /* v11.2: angoli dagli angoli neri a L: sono già giusti, non li sposto con le forme */
   if (fromBrk && img && !c.snap) try { c = c.map(function (p) { return p.slice(); }); c.brk = true; brkEdgeLens(c, false); } catch (e) {} /* bordo davanti del cartoncino (prima di coprire gli angoli neri) */
   var snapped = !!(c && c.snap);
-  if (fromBrk && BRK.mask && img) brkMaskImg(img);
+  if (fromBrk && img) brkMaskImg(img);
   stripBase = null; /* v7: il riferimento del controllo leggero si rifà alla prossima occhiata */
   var src = [[0, 0], [SU, 0], [SU, SV], [0, SV]];
   var Hs = homoI(src, c), G = sampleStrip(Hs);
@@ -2971,7 +2971,7 @@ function readLoop() {
       if (!L.read0) { L.read0 = L.read; L.read = { x: L.sheet.x, y: L.sheet.y, w: L.sheet.w, h: L.sheet.h }; } /* la foto è tutta foglio: stessa griglia da bordo a bordo */
       readSheet();
     } else if (S.mode == 'sheet') {
-      if (MAN.q && !MAN.applied && manualPts == null && img) manApply(MAN.q, false); /* angoli salvati: niente ricerca */
+      if (manualPts == null && img) { if (MAN.q.sheet && !MAN.on.sheet) manApply('sheet', MAN.q.sheet, false); if (MAN.q.strip && (!MAN.on.strip || MAN.ver != LENS.ver)) manApply('strip', MAN.q.strip, false); } /* lente cambiata (es. foglio trovato dopo): rifaccio la matrice segnata */ /* angoli salvati: niente ricerca */
       if (!sheetLock && manualPts == null && t0 - lastDetect > SHEET_TRY_MS) {
         lastDetect = t0; var c = detectSheet();
         /* v9.1: confronto gli angoli RIFINITI sui bordi veri (stabili al pixel). Quelli grezzi saltano di 10-40 px da una
@@ -2984,7 +2984,7 @@ function readLoop() {
         } else sheetCandN = 0;
       }
       /* la matrice si cerca finché non è trovata, anche dopo il foglio */
-      if (!strip && manualPts == null && !MAN.on && t0 - lastStripTry > (sheetLock ? 150 : 120)) {
+      if (!strip && manualPts == null && !MAN.on.strip && t0 - lastStripTry > (sheetLock ? 150 : 120)) {
         lastStripTry = t0;
         if (sheetLock) detectSheet(); else stripFound = pickStrip(stripCands, sheetCorners);
         if (!stripFound && sheetLock && H) { stripMiss++; if (stripMiss >= (source == 'image' ? 1 : 2)) { stripFound = expectedStrip(); if (stripFound) logEvent('matrice cercata sopra/sotto il foglio (non si staccava dallo sfondo)'); } }
@@ -2997,7 +2997,7 @@ function readLoop() {
         } else stripCandN = 0;
       }
       /* striscia già agganciata: ogni 1,5 s controllo che non sia stata spostata (2 controlli di fila) */
-      else if (strip && manualPts == null && !MAN.on && !S.freeze && t0 - lastStripTrack > 3500) {
+      else if (strip && manualPts == null && !MAN.on.strip && !S.freeze && t0 - lastStripTrack > 3500) {
         /* v7: controllo leggero in un giro tutto suo (quel giro non legge foglio e matrice), così non si sommano i tempi.
            Confronto la ricerca veloce con la PRIMA ricerca veloce dopo l'aggancio (stessa precisione): prima confrontavo
            con gli angoli rifiniti e la matrice risultava "spostata" anche da ferma, con un riaggancio pesante ogni 5 s. */
@@ -3926,22 +3926,23 @@ function drawView() {
   if (manualPts) {
     var names = manNames(), kidRot = !CAM_ROT, rr = Math.max(7, view.width / 110), fz = Math.round(view.width / 55);
     vctx.lineWidth = Math.max(2, view.width / 500);
-    [manualPts.slice(0, 4), manualPts.slice(4)].forEach(function (P, g) { if (!P.length) return;
+    var isA4 = MAN.kind == 'sheet';
+    [manualPts].forEach(function (P) { var g = isA4; if (!P.length) return;
       vctx.strokeStyle = g ? '#ffd23f' : '#9b7bff'; vctx.beginPath(); P.forEach(function (p, i) { if (i) vctx.lineTo(p[0], p[1]); else vctx.moveTo(p[0], p[1]); }); if (P.length == 4) vctx.closePath(); vctx.stroke(); });
-    manualPts.forEach(function (p, k) { vctx.fillStyle = k < 4 ? '#9b7bff' : '#ffd23f'; vctx.beginPath(); vctx.arc(p[0], p[1], rr, 0, 7); vctx.fill();
-      vctx.fillStyle = '#fff'; vctx.font = '700 ' + fz + 'px Helvetica,Arial'; vctx.fillText((k < 4 ? 'M' : 'A4 ') + (k % 4 + 1), p[0] + rr + 4, p[1] - rr); });
+    manualPts.forEach(function (p, k) { vctx.fillStyle = isA4 ? '#ffd23f' : '#9b7bff'; vctx.beginPath(); vctx.arc(p[0], p[1], rr, 0, 7); vctx.fill();
+      vctx.fillStyle = '#fff'; vctx.font = '700 ' + fz + 'px Helvetica,Arial'; vctx.fillText((isA4 ? 'A4 ' : 'M') + (k + 1), p[0] + rr + 4, p[1] - rr); });
     /* guida: dove sta il "sopra" per chi guarda da davanti */
     vctx.fillStyle = 'rgba(0,0,0,.55)'; var gy = kidRot ? view.height - fz * 1.8 : 0; vctx.fillRect(0, gy, view.width, fz * 1.8);
     vctx.fillStyle = '#fff'; vctx.font = '700 ' + Math.round(fz * .8) + 'px Helvetica,Arial'; vctx.fillText((kidRot ? '▼' : '▲') + ' questo lato è SOPRA (matrice) per chi guarda il dispositivo da davanti', fz * .6, gy + fz * 1.2);
     var n = manualPts.length;
     /* freccia verso l'angolo dell'immagine dove sta quell'angolo (immagine girata se la camera guarda dal lato della matrice) */
     var dc = kidRot ? (n % 4 + 2) % 4 : n % 4, cxs = [.06, .94, .94, .06][dc] * view.width, cys = [.12, .12, .88, .88][dc] * view.height, pul = 1 + .25 * Math.sin(performance.now() / 180);
-    vctx.strokeStyle = n < 4 ? '#9b7bff' : '#ffd23f'; vctx.lineWidth = Math.max(3, view.width / 300); vctx.beginPath(); vctx.arc(cxs, cys, rr * 2.2 * pul, 0, 7); vctx.stroke();
+    vctx.strokeStyle = isA4 ? '#ffd23f' : '#9b7bff'; vctx.lineWidth = Math.max(3, view.width / 300); vctx.beginPath(); vctx.arc(cxs, cys, rr * 2.2 * pul, 0, 7); vctx.stroke();
     /* istruzione piccola e trasparente: non deve coprire gli angoli da cliccare */
-    var msg = (n < 4 ? 'MATRICE' : 'FOGLIO A4') + ': clicca l\'angolo ' + names[n % 4] + ' (' + (n % 4 + 1) + '/4)', fm = Math.round(fz * .85);
+    var msg = (isA4 ? 'FOGLIO A4' : 'MATRICE') + ': clicca l\'angolo ' + names[n % 4] + ' (' + (n % 4 + 1) + '/4)', fm = Math.round(fz * .85);
     vctx.font = '700 ' + fm + 'px Helvetica,Arial'; var tw = vctx.measureText(msg).width, ty = view.height * .5;
     vctx.fillStyle = 'rgba(8,10,13,.5)'; vctx.fillRect(view.width / 2 - tw / 2 - fm * .6, ty - fm * 1.1, tw + fm * 1.2, fm * 1.6);
-    vctx.fillStyle = n < 4 ? '#c9b8ff' : '#ffe27a'; vctx.textAlign = 'center'; vctx.fillText(msg, view.width / 2, ty); vctx.textAlign = 'left';
+    vctx.fillStyle = isA4 ? '#ffe27a' : '#c9b8ff'; vctx.textAlign = 'center'; vctx.fillText(msg, view.width / 2, ty); vctx.textAlign = 'left';
     return;
   }
   if (!source) return;
@@ -4768,9 +4769,9 @@ function buildUI() {
     H = null; findSheet(); manualPts = null; lastDetect = 0; }
   $('selMode').onchange = function () { S.full = this.value == 'full'; S.mode = S.full ? 'sheet' : this.value; saveTeacher(); applyMode(); buildTwin(); logEvent(S.mode == 'board' ? 'modalità: base in cartone con marker' : S.full ? 'modalità: foto = foglio A4 intero' : 'modalità: solo foglio + striscia'); if (source == 'image' && /demo/.test(srcLabel)) loadDemo(); };
   $('bFind').onclick = function () { manualPts = null; manClear(); findSheet(); logEvent('cerco di nuovo foglio A4 e matrice'); };
-  $('bFindSheet').onclick = function () { manualPts = null; manClear(); findSheetOnly(); logEvent('cerco di nuovo solo il foglio A4'); };
-  $('bFindStrip').onclick = function () { S.patOverride = false; manClear(); findStripOnly(); logEvent('cerco di nuovo solo la matrice'); };
-  $('bCorners').onclick = function () { manStart(); }; $('bFsCorners').onclick = function (e) { e.stopPropagation(); manStart(); };
+  $('bFindSheet').onclick = function () { manualPts = null; manClear('sheet'); findSheetOnly(); logEvent('cerco di nuovo solo il foglio A4'); };
+  $('bFindStrip').onclick = function () { S.patOverride = false; manClear('strip'); findStripOnly(); logEvent('cerco di nuovo solo la matrice'); };
+  $('bCorners').onclick = function () { manStart('strip'); }; $('bCornersA4').onclick = function () { manStart('sheet'); }; $('bFsCorners').onclick = function (e) { e.stopPropagation(); manStart('strip'); }; $('bFsCornersA4').onclick = function (e) { e.stopPropagation(); manStart('sheet'); };
   $('bRot').onclick = function () { rotManual = true; rot180 = !rot180; if (sheetCorners) setSheetH(sheetCorners); };
   var ctlPick = null, CTL_KEYS = ['play', 'restart', 'speed'], CTL_NAMES = ['START · STOP', 'RESTART', 'SPEED (centro del disco)'];
   $('bCtl').onclick = function () {
@@ -4790,9 +4791,8 @@ function buildUI() {
     if (!manualPts) return;
     var fx = frame.width && view.width ? frame.width / view.width : 1, fy = frame.height && view.height ? frame.height / view.height : 1; /* coordinate dell'immagine letta */
     manualPts.push([(e.clientX - r.left - ox) / k * fx, (e.clientY - r.top - oy) / k * fy]);
-    if (manualPts.length == 4) toast('Matrice segnata: ora i 4 angoli del foglio A4');
-    if (manualPts.length == 8) { var P = manualPts; manualPts = null; manApply({ strip: P.slice(0, 4), sheet: P.slice(4) }, true);
-      toast('Angoli segnati e salvati: la camera usa questi finché non premi "Cerca tutti e due"'); logEvent('angoli a mano: matrice e foglio segnati'); }
+    if (manualPts.length == 4) { var P = manualPts, kd = MAN.kind; manualPts = null; MAN.kind = null; manApply(kd, { p: P }, true);
+      toast((kd == 'strip' ? 'Matrice' : 'Foglio A4') + ' segnato e salvato · "Solo ' + (kd == 'strip' ? 'matrice' : 'A4') + '" torna alla ricerca automatica'); logEvent('angoli a mano: ' + (kd == 'strip' ? 'matrice' : 'foglio A4') + ' segnato'); }
   });
   applyMode();
   layerBtn('lyZones', function () { return S.lay.zones; }, function (v) { S.lay.zones = v; });
@@ -4847,7 +4847,7 @@ function buildUI() {
   ['pointermove', 'pointerdown', 'keydown'].forEach(function (t) { document.addEventListener(t, function () { if (FS.on) fsPoke(); }, true); });
   window.addEventListener('keydown', function (e) { /* angoli a mano: Esc annulla, ⌫ toglie l'ultimo clic */
     if (!manualPts) return;
-    if (e.key == 'Escape') { manualPts = null; toast('Angoli a mano annullati'); if (MAN.q) MAN.applied = false; e.preventDefault(); e.stopImmediatePropagation(); }
+    if (e.key == 'Escape') { manualPts = null; MAN.kind = null; toast('Angoli a mano annullati'); e.preventDefault(); e.stopImmediatePropagation(); }
     else if (e.key == 'Backspace' || e.key == 'Delete') { manualPts.pop(); e.preventDefault(); e.stopImmediatePropagation(); }
   }, true);
   window.addEventListener('keydown', function (e) { if (e.key == 'Escape' && FS.on && !document.fullscreenElement) fsSet(false); });
@@ -4884,7 +4884,7 @@ function buildUI() {
     if ((e.key == ' ' || e.key == 'Enter') && e.target.tagName == 'BUTTON') return;
     var k = e.key, used = true;
     var sk = 'zxcv'.indexOf(k.toLowerCase()); if (k.length == 1 && sk >= 0) { e.preventDefault(); if (!e.repeat) { initAudioSafe(); SEQ.holdStart(sk, $('slot' + sk)); } return; } if (k == 'q' || k == 'Q') { SEQ.toggle(); return; }
-    if (k == ' ') { initAudioSafe(); togglePlay(); } else if (k == 'r' || k == 'R') { initAudioSafe(); restart(); } else if (k == 'w' || k == 'W') toggleMode(); else if (k == 'a' || k == 'A') toggleRec(); else if (k == 'g' || k == 'G') setCamRot(!CAM_ROT); else if (k == 'k' || k == 'K') manStart(); else if (k == 'f' || k == 'F') fsSet(!FS.on);
+    if (k == ' ') { initAudioSafe(); togglePlay(); } else if (k == 'r' || k == 'R') { initAudioSafe(); restart(); } else if (k == 'w' || k == 'W') toggleMode(); else if (k == 'a' || k == 'A') toggleRec(); else if (k == 'g' || k == 'G') setCamRot(!CAM_ROT); else if (k == 'k' || k == 'K') manStart('strip'); else if (k == 'j' || k == 'J') manStart('sheet'); else if (k == 'f' || k == 'F') fsSet(!FS.on);
     else if (k == 'ArrowUp') { S.bpm = Math.min(L.speedRange[1], S.bpm + 5); renderUI(); }
     else if (k == 'ArrowDown') { S.bpm = Math.max(L.speedRange[0], S.bpm - 5); renderUI(); }
     else if (k == 'ArrowRight') $('tUp').onclick(); else if (k == 'ArrowLeft') $('tDown').onclick();
@@ -6378,7 +6378,7 @@ var WS = (function () {
   return api;
 })();
 
-window.LETTORE = { S: S, BRK: BRK, MAN: MAN, manApply: function (q, s) { return manApply(q, s); }, get manualPts() { return manualPts; }, get brkReg() { return stripBrkReg; }, get warpInfo() { return stripWarpInfo; }, get cdbg() { return cdbg; }, get reg() { return MX && MX.reg; }, get divInfo() { return stripDivInfo; }, get fitInfo() { return strip && { fit: strip.fit, off: strip.off, conf: strip.conf }; }, dbgStrip: function () { if (!strip) return null; var G = sampleStrip(strip.H), cv = document.createElement('canvas'); cv.width = SU; cv.height = SV; var x = cv.getContext('2d'), o = x.createImageData(SU, SV); for (var i = 0; i < SU * SV; i++) { o.data[4 * i] = o.data[4 * i + 1] = o.data[4 * i + 2] = G[i]; o.data[4 * i + 3] = 255; } x.putImageData(o, 0, 0); return cv.toDataURL(); }, get lastShapes() { return lastShapes; }, useImage: function (im) { useImage(im); }, get LENS() { return LENS; }, get sheetCorners() { return sheetCorners; }, get strip() { return strip; }, get MX() { return MX; }, get readMs() { return readMs; }, lensU: lensU, lensD: lensD, proj: function (Hm, x, y) { return proj(Hm, x, y); }, get img() { return img; }, findSheet: function () { findSheet(); }, get hands() { return handN; }, dbgDetect: function () { detectSheet(); return lastShapes; }, get warm() { return warmInfo; }, get wb() { return wbSheet; }, committed: committed, get fine() { return { cls: fineCls, clean: cleanFine(fineCls), tracks: tracks, FC: FC, ROWS: ROWS }; }, grid: grid, get H() { return H; }, get markers() { return mkCount; }, get L() { return L; }, get rails() { return railRead; }, get strip() { return strip; }, get MX() { return MX; }, setFrame: function (im) { stillImage = im; }, get still() { return stillImage; }, proj: function (x, y) { return H && proj(H, x, y); }, get pads() { return padState; }, get ctlRef() { return ctlRef; }, get ctl() { return { pose: ctlPose, seen: ctlSeen, stable: ctlStable, size: ctlSize, blobs: ctlBlobs, moveN: ctlMoveN, pos: CTL_KEYS.map(function (k) { var p = padPos(k); return [k, +p.x.toFixed(1), +p.y.toFixed(1), +(p.size || 2 * p.r).toFixed(1)]; }) }; }, _dbg: function (f) { return f({ get stripCands() { return stripCands; }, planeSize: planeSize, toPlane: toPlane, get sheetCorners() { return sheetCorners; }, refineQuad1: refineQuad1, get refineDbg() { return refineDbg; }, lastShapes: lastShapes, detectSheet: detectSheet, tplScore: tplScore, tplRegister: tplRegister, mxNormalize: mxNormalize, lastTplTry: lastTplTry, sampleStrip: sampleStrip, strip: strip, MX: MX, ink: mxInk, mask: mxMask, SU: SU, SV: SV, midiOf: midiOf, contMidi: contMidi }); }, loadDemo: loadDemo, setHand: setHand, allGlides: allGlides, hideStart: hideStart, get pads() { return padState; }, knobs: lastKnobAngles, INK: INK, MIDI: MIDI, SEQ: SEQ, WS: WS, get sheetHand() { return sheetHand; }, audio: { get AC() { return AC; }, fix: audioFix, get lookahead() { return LOOKAHEAD; }, levels: function () { return probeA ? { bus: rms(probeA), out: rms(probeB) } : null; }, get nextCol() { return nextCol; }, rebuild: rebuildAudio } };
+window.LETTORE = { S: S, BRK: BRK, MAN: MAN, get manualPts() { return manualPts; }, get brkReg() { return stripBrkReg; }, get warpInfo() { return stripWarpInfo; }, get cdbg() { return cdbg; }, get reg() { return MX && MX.reg; }, get divInfo() { return stripDivInfo; }, get fitInfo() { return strip && { fit: strip.fit, off: strip.off, conf: strip.conf }; }, dbgStrip: function () { if (!strip) return null; var G = sampleStrip(strip.H), cv = document.createElement('canvas'); cv.width = SU; cv.height = SV; var x = cv.getContext('2d'), o = x.createImageData(SU, SV); for (var i = 0; i < SU * SV; i++) { o.data[4 * i] = o.data[4 * i + 1] = o.data[4 * i + 2] = G[i]; o.data[4 * i + 3] = 255; } x.putImageData(o, 0, 0); return cv.toDataURL(); }, get lastShapes() { return lastShapes; }, useImage: function (im) { useImage(im); }, get LENS() { return LENS; }, get sheetCorners() { return sheetCorners; }, get strip() { return strip; }, get MX() { return MX; }, get readMs() { return readMs; }, lensU: lensU, lensD: lensD, proj: function (Hm, x, y) { return proj(Hm, x, y); }, get img() { return img; }, findSheet: function () { findSheet(); }, get hands() { return handN; }, dbgDetect: function () { detectSheet(); return lastShapes; }, get warm() { return warmInfo; }, get wb() { return wbSheet; }, committed: committed, get fine() { return { cls: fineCls, clean: cleanFine(fineCls), tracks: tracks, FC: FC, ROWS: ROWS }; }, grid: grid, get H() { return H; }, get markers() { return mkCount; }, get L() { return L; }, get rails() { return railRead; }, get strip() { return strip; }, get MX() { return MX; }, setFrame: function (im) { stillImage = im; }, get still() { return stillImage; }, proj: function (x, y) { return H && proj(H, x, y); }, get pads() { return padState; }, get ctlRef() { return ctlRef; }, get ctl() { return { pose: ctlPose, seen: ctlSeen, stable: ctlStable, size: ctlSize, blobs: ctlBlobs, moveN: ctlMoveN, pos: CTL_KEYS.map(function (k) { var p = padPos(k); return [k, +p.x.toFixed(1), +p.y.toFixed(1), +(p.size || 2 * p.r).toFixed(1)]; }) }; }, _dbg: function (f) { return f({ get stripCands() { return stripCands; }, planeSize: planeSize, toPlane: toPlane, get sheetCorners() { return sheetCorners; }, refineQuad1: refineQuad1, get refineDbg() { return refineDbg; }, lastShapes: lastShapes, detectSheet: detectSheet, tplScore: tplScore, tplRegister: tplRegister, mxNormalize: mxNormalize, lastTplTry: lastTplTry, sampleStrip: sampleStrip, strip: strip, MX: MX, ink: mxInk, mask: mxMask, SU: SU, SV: SV, midiOf: midiOf, contMidi: contMidi }); }, loadDemo: loadDemo, setHand: setHand, allGlides: allGlides, hideStart: hideStart, get pads() { return padState; }, knobs: lastKnobAngles, INK: INK, MIDI: MIDI, SEQ: SEQ, WS: WS, get sheetHand() { return sheetHand; }, audio: { get AC() { return AC; }, fix: audioFix, get lookahead() { return LOOKAHEAD; }, levels: function () { return probeA ? { bus: rms(probeA), out: rms(probeB) } : null; }, get nextCol() { return nextCol; }, rebuild: rebuildAudio } };
 })();
 </script>
 <div id="cfm" hidden role="alertdialog" aria-modal="true" aria-labelledby="cfmT" aria-describedby="cfmP">
