@@ -3532,6 +3532,22 @@ function drawMatrixOverlay(Hm) {
   }
   if (ph != null) { var kk = Math.min(15, Math.floor(ph / 4)), u = g.us[kk] + (ph / 4 - kk) * (g.us[kk + 1] - g.us[kk]); quad(u - 3, u + 3, g.vs[0], g.vs[4], null, 'rgba(255,220,60,.6)'); }
 }
+/* v11.2 · linea del tempo sopra la camera a schermo intero: una riga gialla che scorre sul foglio A4 e una sulla matrice,
+   seguendo prospettiva e lente (tanti punti, non una retta) */
+function drawPlayheads(sx, sy) {
+  var ph = playheadPos(); if (ph == null || S.mode != 'sheet') return;
+  var lines = [];
+  if (H) { var R = L.read, x = R.x + ph * R.w / COLS, P = []; for (var i = 0; i <= 16; i++) P.push(proj(H, x, R.y - 3 + (R.h + 6) * i / 16)); lines.push(P); }
+  if (strip && strip.H && MX && MX.g) { var g = MX.g, kk = Math.min(15, Math.floor(ph / 4)), u = g.us[kk] + (ph / 4 - kk) * (g.us[kk + 1] - g.us[kk]), Q = [];
+    for (var j = 0; j <= 8; j++) Q.push(proj(strip.H, u, g.vs[0] + (g.vs[4] - g.vs[0]) * j / 8)); lines.push(Q); }
+  var w = Math.max(4, frame.width / 220);
+  vctx.save(); vctx.scale(sx, sy); vctx.lineCap = 'round'; vctx.lineJoin = 'round';
+  lines.forEach(function (P) {
+    [[w * 2.2, 'rgba(0,0,0,.45)'], [w, 'rgba(255,214,40,.95)']].forEach(function (st) {
+      vctx.beginPath(); P.forEach(function (p, i) { if (i) vctx.lineTo(p[0], p[1]); else vctx.moveTo(p[0], p[1]); }); vctx.lineWidth = st[0]; vctx.strokeStyle = st[1]; vctx.stroke(); });
+  });
+  vctx.restore();
+}
 function tag(msg) { /* avviso piccolo in alto: non copre quello che è già stato trovato */
   var fs = Math.round(view.width / 55); vctx.font = '600 ' + fs + 'px ui-monospace,Menlo,monospace';
   var w = vctx.measureText(msg).width + fs * 1.4; vctx.fillStyle = 'rgba(8,10,13,.75)'; vctx.fillRect(view.width / 2 - w / 2, fs * .6, w, fs * 1.9);
@@ -3915,6 +3931,7 @@ function drawView() {
     if (view.width != vw || view.height != vh) { view.width = vw; view.height = vh; }
     if (CAM_ROT) { vctx.save(); vctx.translate(vw, vh); vctx.rotate(Math.PI); vctx.drawImage(video, 0, 0, vw, vh); vctx.restore(); }
     else vctx.drawImage(video, 0, 0, vw, vh);
+    drawPlayheads(vw / frame.width, vh / frame.height); /* v11.2: anche "solo camera" mostra la linea del tempo */
     return;
   }
   if (frame.width) {
