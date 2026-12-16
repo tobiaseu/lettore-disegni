@@ -3554,7 +3554,7 @@ function banner(msg) {
    del computer (Chrome/Edge), ogni salvataggio ci viene scritto subito: una cartella di Google Drive/iCloud/OneDrive = cloud. */
 var SAVE = { q: [], busy: false, eng: null, engP: null, db: null, dir: null, dirOk: false, last: null };
 var SAVE_REPS = 4, SAVE_TAIL = 2, SAVE_SR = 48000, SAVE_W = 1080, SAVE_FPS = 30;
-var BPM_PRESETS = [['Hip Hop', 90], ['Rap', 100], ['Reggaeton', 95], ['House', 124]]; /* stessi bpm dei kit del mixer (sound-v8.js) */
+var BPM_PRESETS = [['Hip Hop', 120], ['Rap', 105], ['Reggaeton', 105], ['House', 140]]; /* v11.2: valori scelti da Tobia */
 function setBpmPreset(name, bpm) {
   S.bpm = Math.max(L.speedRange[0], Math.min(L.speedRange[1], bpm)); renderUI(); bpmPresetSync();
   toast(name + ' · ' + S.bpm + ' bpm'); try { SOUND4.tempoChanged(); } catch (e) {}
@@ -4436,7 +4436,7 @@ function mkBeat(k, c, h, r) { return [k, c, h, r].map(function (l) { var row = [
 var BEATS = [
   { name: 'House', bpm: 140, info: 'cassa su ogni battere, battimani e rullante sul 2 e 4', m: mkBeat([0,4,8,12], [4,12], [2,6,10,13,14,15], [4,12]) },
   { name: 'Hip Hop', bpm: 120, info: 'cassa sincopata, charleston a ottavi, rullante sul 2 e 4', m: mkBeat([0,7,10], [], [0,2,4,6,8,10,12,14], [4,12]) },
-  { name: 'Rap', bpm: 100, info: 'cassa rada, battimani e rullante insieme sul 2 e 4', m: mkBeat([0,8,14], [4,12], [2,6,10,14], [4,12]) },
+  { name: 'Rap', bpm: 105, info: 'cassa rada, battimani e rullante insieme sul 2 e 4', m: mkBeat([0,8,14], [4,12], [2,6,10,14], [4,12]) },
   { name: 'Reggaeton', bpm: 105, info: 'cassa ogni quarto, rullante in 3+3+2', m: mkBeat([0,4,8,12], [], [0,2,8,9,10,11], [3,7,11,14]) },
   { name: 'Trap', bpm: 140, info: 'inventato: tempo dimezzato, charleston fitto, colpo forte sul 3', m: mkBeat([0,6,10,11], [8], [0,2,4,6,8,10,12,14,15], [8]) },
   { name: 'Funk', bpm: 100, info: 'inventato: cassa sincopata, rullante sul 2 e 4 con colpo in coda', m: mkBeat([0,3,6,10], [], [0,2,4,6,8,10,12,14], [4,12,15]) }
