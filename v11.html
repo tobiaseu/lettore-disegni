@@ -483,9 +483,33 @@ input[type=range]::-moz-range-progress{height:11px;border-radius:99px 0 0 99px;b
 .stage.fs #view{position:absolute;inset:0;width:100%;height:100%;max-height:none;aspect-ratio:auto;object-fit:contain;border-radius:0}
 .stage.fs #hud,.stage.fs.clean #hud{display:none}
 body.fsOn{overflow:hidden}
-.fsbar{position:absolute;right:10px;top:10px;z-index:5;display:flex;gap:6px;transition:opacity .4s}
+.fsbar{position:absolute;left:10px;right:10px;top:10px;z-index:7;display:flex;gap:6px;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;transition:opacity .4s;pointer-events:none}
+.fsbar>div{display:flex;gap:6px;flex-wrap:wrap;align-items:center;pointer-events:auto}.fsbar .fsr{margin-left:auto}
+.fsbpm{font:700 14px/1 system-ui,sans-serif;color:#fff;background:rgba(10,12,16,.65);padding:9px 12px;border-radius:999px;border:1px solid rgba(255,255,255,.25)}
+.fsbar .bpmp{display:flex;gap:4px}
+.fsbar .fsplay{min-width:44px}
+.bSave{background:#d6221a!important;border-color:#d6221a!important;color:#fff!important;letter-spacing:.02em}
+.bSave .saveN:not(:empty){background:rgba(255,255,255,.25);border-radius:999px;padding:1px 7px;margin-left:4px;font-size:11px}
+.bSave.busy{background:#8f1712!important;animation:svpulse 1s ease-in-out infinite}
+.bSave.flash{animation:svflash .5s ease-out}
+@keyframes svpulse{50%{opacity:.7}}@keyframes svflash{0%{box-shadow:0 0 0 0 rgba(214,34,26,.9)}100%{box-shadow:0 0 0 18px rgba(214,34,26,0)}}
+.bpmp button,.bpmrow button{font:600 12px/1 system-ui,sans-serif;padding:8px 10px;border-radius:999px;cursor:pointer}
+.bpmrow{display:grid;grid-template-columns:repeat(2,1fr);gap:6px;margin-top:10px}
+.bpmrow button{border:1px solid var(--line);background:var(--card,#fff);color:inherit;padding:9px 6px}
+.bpmrow button small,.bpmp button small{opacity:.7;font-weight:500;margin-left:3px}
+.bpmrow button.on{background:#161616;color:#fff;border-color:#161616}
+.stage.fs .dockbox.fsDrawer{position:absolute;top:0;right:0;bottom:0;width:min(560px,94vw);z-index:8;display:flex;flex-direction:column;border-radius:14px 0 0 14px;box-shadow:-8px 0 30px rgba(0,0,0,.45);transform:translateX(105%);transition:transform .25s ease;background:var(--surface,#f4f2ec);overflow:hidden}
+.stage.fs .dockbox.fsDrawer.open{transform:none}
+.stage.fs .dockbox.fsDrawer{color:var(--ink);font:15px/1.4 var(--f)}
+.stage.fs .fsDrawer .pane .proto,.stage.fs .fsDrawer .pane .sec{display:flex;flex-direction:column;flex-wrap:nowrap;width:auto;min-width:0;height:auto}
+.stage.fs .fsDrawer .pane .card{width:auto!important;max-width:none;flex:none}
+.stage.fs .dockbox.fsDrawer .dock{flex:1;min-height:0;overflow:auto;height:auto}
+.stage.fs.drawer .fsbar .fsr{margin-right:min(560px,94vw)}
+.stage.fs.drawer.idle .fsbar{opacity:1;pointer-events:none}.stage.fs.drawer.idle .fsbar>div{pointer-events:auto}
+.saveit{display:grid;grid-template-columns:96px 1fr;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+.saveit img{width:96px;border-radius:6px;background:#eee}.saveit .acts{display:flex;gap:6px;margin-top:6px;flex-wrap:wrap}.btn.sm{padding:6px 10px;font-size:12px;min-height:0}
 .fsbar button{font:600 13px/1 system-ui,sans-serif;padding:9px 12px;border-radius:999px;border:1px solid rgba(255,255,255,.25);background:rgba(10,12,16,.65);color:#fff;cursor:pointer;backdrop-filter:blur(6px)}
-.fsbar button[aria-pressed="true"]{background:#e7ff4f;color:#111;border-color:#e7ff4f}
+.fsbar button[aria-pressed="true"]:not(#bFull){background:#e7ff4f;color:#111;border-color:#e7ff4f}
 .stage:not(.fs) .fsbar .fsOnly{display:none}
 .stage.fs.idle .fsbar{opacity:0;pointer-events:none}
 .stage.fs.idle{cursor:none}
@@ -533,8 +557,17 @@ body.fsOn{overflow:hidden}
     <div class="stage">
       <canvas id="view" width="640" height="480" aria-label="Immagine della camera con quello che il programma riconosce"></canvas>
       <div class="fsbar" id="fsbar">
-        <button class="fsOnly" id="bClean" aria-pressed="true" title="Mostra o nasconde zone e note disegnate sopra la camera">Solo camera</button>
-        <button id="bFull" title="Camera a schermo intero (tasto F, Esc per uscire)">⛶ Schermo intero</button>
+        <div class="fsl fsOnly">
+          <button id="bFsPlay" class="fsplay" title="Start / stop (spazio)">▶</button>
+          <span class="fsbpm"><b id="fsBpm">90</b> bpm</span>
+          <span class="bpmp" role="group" aria-label="Tempo pronto"></span>
+        </div>
+        <div class="fsr">
+          <button class="bSave" title="Salva il disegno che sta suonando: MP3 + MP4, 4 giri">● SALVA <span class="saveN"></span></button>
+          <button class="fsOnly" id="bFsSet" aria-pressed="false" title="Apre e chiude le impostazioni">☰ Impostazioni</button>
+          <button class="fsOnly" id="bClean" aria-pressed="true" title="Mostra o nasconde zone e note disegnate sopra la camera">Solo camera</button>
+          <button id="bFull" title="Camera a schermo intero (tasto F, Esc per uscire)">⛶ Schermo intero</button>
+        </div>
       </div>
       <div class="hud" id="hud"></div>
       <div id="start">
@@ -574,6 +607,16 @@ body.fsOn{overflow:hidden}
         <div class="bpmbig"><b id="vSpeed">90</b><span>BPM</span></div>
         <input type="range" id="rSpeed" class="rbig" min="60" max="240" step="5" value="90" aria-label="Tempo (60–240 bpm, a scatti da 5)">
         <div class="spends"><span class="anim turtle" id="icTurtle" role="img" aria-label="Lento" title="Lento"></span><span class="anim hare" id="icHare" role="img" aria-label="Veloce" title="Veloce"></span></div>
+        <div class="bpmrow" role="group" aria-label="Tempo pronto per genere"></div>
+      </div>
+      <div class="card" id="saveCard">
+        <h3>Salva il disegno</h3>
+        <p class="muted" style="margin:0 0 8px;font-size:12px">Un clic: “foto virtuale” di quello che suona, poi MP3 + MP4 (matrice sopra, foglio sotto, 4 giri) nell'archivio. Puoi salvare subito il bambino dopo.</p>
+        <div class="group" style="gap:6px;flex-wrap:wrap"><button class="btn bSave">● SALVA <span class="saveN"></span></button><span class="muted" id="saveState"></span></div>
+        <div class="group" style="gap:6px;flex-wrap:wrap;margin-top:8px"><button class="btn" id="bSaveZip">Scarica tutto (.zip)</button><button class="btn" id="bSaveDir">Cartella sul computer…</button></div>
+        <p class="muted" id="saveDirInfo" style="margin:6px 0 0;font-size:12px"></p>
+        <p class="muted" id="saveInfo" style="margin:6px 0 0;font-size:12px"></p>
+        <div id="saveList" style="max-height:340px;overflow:auto;margin-top:6px"></div>
       </div>
       <div class="card">
         <h3>Mixer colori</h3>
@@ -1203,7 +1246,7 @@ function grab() {
   if (source == 'cam' && video.readyState >= 2) { src = video; w = video.videoWidth; h = video.videoHeight; }
   else if (source == 'image' && stillImage) { src = stillImage; w = stillImage.naturalWidth || stillImage.width; h = stillImage.naturalHeight || stillImage.height; }
   else return false;
-  var sc = Math.min(1, 1600 / Math.max(w, h)); w = Math.round(w * sc); h = Math.round(h * sc);
+  var sc = Math.min(1, (source == 'cam' ? 1920 : 1600) / Math.max(w, h)); w = Math.round(w * sc); h = Math.round(h * sc); /* v11.1: la camera 1080p si legge a piena risoluzione (prima 1600 px): linee sottili più nette */
   if (frame.width != w || frame.height != h) { frame.width = w; frame.height = h; }
   lensFrame(w, h);
   /* v10.2: camera montata al contrario -> giro l'immagine di 180° qui, così tutta la lettura vede l'immagine già girata */
@@ -3201,13 +3244,361 @@ function banner(msg) {
   vctx.fillStyle = '#e7ebf0'; vctx.font = '600 ' + Math.round(view.width / 38) + 'px ui-monospace,Menlo,monospace'; vctx.textAlign = 'center';
   vctx.fillText(msg, view.width / 2, view.height / 2 + 8); vctx.textAlign = 'left';
 }
+/* ---------------- v11.1 · SALVA: "foto virtuale" del disegno -> MP3 + MP4 (4 giri) ----------------
+   Un solo pulsante, pensato per il workshop: al clic congelo quello che il programma ha letto (note del foglio, matrice,
+   impostazioni, mixer) e il gemello virtuale. Poi, in sottofondo, mentre si passa al bambino dopo:
+   - l'audio si calcola "a tavolino" (OfflineAudioContext) con una seconda copia del motore sound-v8.js e gli stessi campioni:
+     4 giri del foglio + 2 s di coda del riverbero, molto più veloce del tempo reale, niente microfono, niente rumori;
+   - MP3 con lamejs (vendor/lame.min.js);
+   - MP4 1080 px con WebCodecs + mp4-muxer (vendor/): matrice sopra, foglio A4 sotto, linea del tempo che scorre, stesso audio.
+     Se il browser non ha WebCodecs registro il video in tempo reale con MediaRecorder (più lento ma uguale).
+   Tutto finisce nell'archivio del browser (IndexedDB 'lettore-v11'): "Scarica tutto" fa uno zip. Se si sceglie una cartella
+   del computer (Chrome/Edge), ogni salvataggio ci viene scritto subito: una cartella di Google Drive/iCloud/OneDrive = cloud. */
+var SAVE = { q: [], busy: false, eng: null, engP: null, db: null, dir: null, dirOk: false, last: null };
+var SAVE_REPS = 4, SAVE_TAIL = 2, SAVE_SR = 48000, SAVE_W = 1080, SAVE_FPS = 30;
+var BPM_PRESETS = [['Hip Hop', 90], ['Rap', 100], ['Reggaeton', 95], ['House', 124]]; /* stessi bpm dei kit del mixer (sound-v8.js) */
+function setBpmPreset(name, bpm) {
+  S.bpm = Math.max(L.speedRange[0], Math.min(L.speedRange[1], bpm)); renderUI(); bpmPresetSync();
+  toast(name + ' · ' + S.bpm + ' bpm'); try { SOUND4.tempoChanged(); } catch (e) {}
+}
+function bpmPresetSync() { [].forEach.call(document.querySelectorAll('[data-bpmp]'), function (b) { var on = +b.dataset.bpmp == S.bpm; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }); }
+
+function saveDb(cb) {
+  if (SAVE.db) return cb(SAVE.db);
+  if (!window.indexedDB) return cb(null);
+  var rq; try { rq = indexedDB.open('lettore-v11', 1); } catch (e) { return cb(null); }
+  rq.onupgradeneeded = function () { var db = rq.result; if (!db.objectStoreNames.contains('salvati')) db.createObjectStore('salvati', { keyPath: 'id', autoIncrement: true }); if (!db.objectStoreNames.contains('kv')) db.createObjectStore('kv'); };
+  rq.onsuccess = function () { SAVE.db = rq.result; cb(SAVE.db); };
+  rq.onerror = function () { cb(null); };
+}
+function saveTx(store, mode, fn) {
+  return new Promise(function (res, rej) {
+    saveDb(function (db) {
+      if (!db) return rej(new Error('IndexedDB non disponibile'));
+      var tx = db.transaction(store, mode), r = fn(tx.objectStore(store)); tx.oncomplete = function () { res(r && r.result); }; tx.onerror = tx.onabort = function () { rej(tx.error || new Error('archivio')); };
+    });
+  });
+}
+function saveList() { return saveTx('salvati', 'readonly', function (st) { return st.getAll(); }).then(function (l) { return (l || []).sort(function (a, b) { return b.date - a.date; }); }); }
+
+/* ---- 1 · la foto virtuale (istantanea, al clic) ---- */
+function saveSnapshot() {
+  var cl = window.structuredClone || function (o) { return JSON.parse(JSON.stringify(o)); }, play = {};
+  Object.keys(PLAY).forEach(function (k) { try { play[k] = cl(PLAY[k]()); } catch (e) { play[k] = PLAY[k](); } });
+  var s = {}; Object.keys(S).forEach(function (k) { var v = S[k]; if (typeof v != 'function') try { s[k] = cl(v); } catch (e) {} });
+  var mix = null; try { mix = cl(SOUND4.state); } catch (e) {}
+  /* gemello: copia dell'SVG senza linea del tempo, LED, dito e zone cliccabili */
+  var svg = null;
+  try {
+    var c = twin.cloneNode(true);
+    ['twHead', 'twLeds', 'twFinger', 'hDraw'].forEach(function (id) { var e = c.querySelector('#' + id); if (e) e.remove(); });
+    [].forEach.call(c.querySelectorAll('[id^="h"]'), function (e) { if (e.tagName.toLowerCase() == 'rect' && /rgba\(255,90,31,0\)|transparent/.test(e.getAttribute('fill') || '')) e.remove(); });
+    /* il disegno del device contiene un attributo malformato ("<path") che l'HTML tollera ma l'XML no: lo tolgo */
+    [c].concat([].slice.call(c.querySelectorAll('*'))).forEach(function (e) { [].slice.call(e.attributes).forEach(function (a) { if (!/^[A-Za-z_][\w:.-]*$/.test(a.name)) e.removeAttribute(a.name); }); });
+    c.setAttribute('xmlns', SVGNS); svg = new XMLSerializer().serializeToString(c);
+  } catch (e) {}
+  var nNotes = 0; try { (play.notes || []).forEach(function (col) { nNotes += col.length; }); } catch (e) {}
+  return { play: play, S: s, mix: mix, svg: svg, date: Date.now(), samplesOn: SOUND4.samples && SOUND4.samples.on, nNotes: nNotes };
+}
+function saveNow() {
+  initAudioSafe(); /* il clic è un gesto dell'utente: accendo l'audio e carico i campioni se non c'erano */
+  var snap = saveSnapshot();
+  SAVE.q.push(snap); saveUi(); logEvent('SALVA · foto virtuale (' + snap.nNotes + ' note, ' + snap.S.bpm + ' bpm)');
+  flashSave(); toast(SAVE.busy ? 'Foto virtuale presa: in coda (' + SAVE.q.length + ')' : 'Foto virtuale presa: preparo MP3 e MP4…');
+  if (SAVE.dir && !SAVE.dirOk) saveDirPerm(true); /* il permesso della cartella va chiesto dentro il clic */
+  savePump();
+}
+function flashSave() { [].forEach.call(document.querySelectorAll('.bSave'), function (b) { b.classList.remove('flash'); void b.offsetWidth; b.classList.add('flash'); }); }
+
+/* ---- 2 · coda: un salvataggio alla volta, in sottofondo ---- */
+function savePump() {
+  if (SAVE.busy || !SAVE.q.length) return;
+  var snap = SAVE.q.shift(), t0 = performance.now();
+  SAVE.busy = true; saveUi();
+  saveRender(snap).then(function (rec) {
+    return saveTx('salvati', 'readwrite', function (st) { return st.add(rec); }).then(function (id) { rec.id = id; return saveToDir(rec).then(function () { return rec; }); });
+  }).then(function (rec) {
+    SAVE.last = rec; toast('Salvato ' + rec.name + ': MP3 + MP4 ✓' + (SAVE.dirOk ? ' (anche nella cartella)' : ''));
+    logEvent('SALVA · ' + rec.name + ' pronto in ' + Math.round((performance.now() - t0) / 100) / 10 + ' s');
+  }).catch(function (e) { toast('Salvataggio non riuscito: ' + (e && e.message || e)); logEvent('⚠ SALVA: ' + (e && e.message || e)); })
+    .then(function () { SAVE.busy = false; saveUi(); saveRenderList(); savePump(); });
+}
+function waitSamples(ms) {
+  return new Promise(function (res) {
+    var t0 = performance.now();
+    (function chk() { var st = SOUND4.samples && SOUND4.samples.state; if (!SOUND4.samples || !SOUND4.samples.on || st == 'ready' || st == 'partial' || st == 'error' || performance.now() - t0 > ms) return res(); setTimeout(chk, 150); })();
+  });
+}
+/* seconda copia del motore audio, che suona dentro l'OfflineAudioContext senza toccare quello dal vivo */
+function saveEngine() {
+  if (SAVE.engP) return SAVE.engP;
+  var src = [].filter.call(document.scripts, function (s) { return /sound-v8\.js/.test(s.src); })[0];
+  SAVE.engP = fetch(src ? src.src : 'sound-v8.js').then(function (r) { if (!r.ok) throw new Error('sound-v8.js ' + r.status); return r.text(); }).then(function (code) {
+    var shim = { prompt: function () { return null; } };
+    new Function('window', code)(shim);
+    if (!shim.SOUND4) throw new Error('motore audio non caricato');
+    return (SAVE.eng = shim.SOUND4);
+  });
+  SAVE.engP.catch(function () { SAVE.engP = null; });
+  return SAVE.engP;
+}
+function withSnapshot(snap, fn) {
+  /* lo scheduler legge PLAY, S e SOUND4: per il tempo (sincrono) della programmazione delle note li sostituisco con la foto */
+  var oldPlay = PLAY, oldS = {}, oldSnd = window.SOUND4, oldGlide = glideClaim, oldSono = sonoB;
+  var P = {}; Object.keys(snap.play).forEach(function (k) { P[k] = function () { return snap.play[k]; }; });
+  Object.keys(snap.S).forEach(function (k) { oldS[k] = S[k]; S[k] = snap.S[k]; });
+  try { PLAY = P; glideClaim = {}; sonoB = null; return fn(); }
+  finally { PLAY = oldPlay; Object.keys(oldS).forEach(function (k) { S[k] = oldS[k]; }); window.SOUND4 = oldSnd; glideClaim = oldGlide; sonoB = oldSono; }
+}
+function saveAudio(snap) {
+  return waitSamples(12000).then(saveEngine).then(function (eng) {
+    var bpm = snap.S.bpm || 90, cd = 60 / bpm / 16 / (snap.S.div || 1) * (snap.S.bars || 1), loop = COLS * cd, t0 = .05;
+    var total = t0 + SAVE_REPS * loop + SAVE_TAIL, off = new OfflineAudioContext(2, Math.ceil(total * SAVE_SR), SAVE_SR);
+    /* stessi campioni già caricati dal motore dal vivo (un AudioBuffer si può usare in ogni contesto) */
+    eng.reset(); var LS = SOUND4.samples, ES = eng.samples;
+    if (LS) { ES.on = LS.on; ES.man = LS.man; ES.bank = LS.bank; ES.drums = LS.drums; if (LS.state == 'ready' || LS.state == 'partial') ES.state = LS.state; }
+    eng.init(off, [off.destination]);
+    if (snap.mix) try { eng.loadPreset(snap.mix); } catch (e) {}
+    (snap.S.muteC || []).forEach(function (m, i) { eng.setExtVol('c', i, (snap.S.volC || [])[i]); eng.setExtMute('c', i, m); });
+    (snap.S.muteD || []).forEach(function (m, i) { eng.setExtMute('d', i, m); });
+    withSnapshot(snap, function () {
+      window.SOUND4 = eng;
+      for (var rep = 0; rep < SAVE_REPS; rep++) for (var c = 0; c < COLS; c++) {
+        var t = t0 + (rep * COLS + c) * cd;
+        try { scheduleCol(c, t + swingOff(c)); } catch (e) {}
+      }
+      if (sonoB) { var sb = sonoB; setTimeout(function () { try { sb.stop(); } catch (e) {} }, 0); }
+    });
+    return off.startRendering().then(function (buf) { return { buf: buf, loop: loop, t0: t0, cd: cd }; });
+  });
+}
+function saveMp3(buf) {
+  return new Promise(function (res, rej) {
+    loadLame(function () {
+      var enc = new lamejs.Mp3Encoder(2, buf.sampleRate, 192), parts = [], L0 = buf.getChannelData(0), R0 = buf.getChannelData(1), n = buf.length, pos = 0, BL = 1152;
+      function i16(f, a, b) { var o = new Int16Array(b - a); for (var i = a; i < b; i++) { var v = Math.max(-1, Math.min(1, f[i])); o[i - a] = v < 0 ? v * 0x8000 : v * 0x7fff; } return o; }
+      (function step() {
+        var end = Math.min(n, pos + BL * 300);
+        for (; pos < end; pos += BL) { var b = Math.min(n, pos + BL), m = enc.encodeBuffer(i16(L0, pos, b), i16(R0, pos, b)); if (m.length) parts.push(new Uint8Array(m)); }
+        if (pos < n) { setTimeout(step, 0); return; }
+        var f = enc.flush(); if (f.length) parts.push(new Uint8Array(f));
+        res(new Blob(parts, { type: 'audio/mpeg' }));
+      })();
+    }, function () { rej(new Error('encoder MP3 non caricato')); });
+  });
+}
+/* ---- 3 · immagine virtuale: matrice sopra, foglio A4 sotto, niente altro ---- */
+function svgCrop(svg, x, y, w, h, pxW) {
+  return new Promise(function (res, rej) {
+    var pxH = Math.round(pxW * h / w), s = svg.replace(/viewBox="[^"]*"/, 'viewBox="' + x + ' ' + y + ' ' + w + ' ' + h + '"').replace(/<svg([^>]*?)\swidth="[^"]*"/, '<svg$1').replace(/<svg([^>]*?)\sheight="[^"]*"/, '<svg$1').replace('<svg', '<svg width="' + pxW + '" height="' + pxH + '" preserveAspectRatio="none"');
+    var im = new Image(); im.onload = function () { res(im); }; im.onerror = function () { rej(new Error('immagine del gemello')); };
+    im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(s);
+  });
+}
+function saveBase(snap) {
+  var Sh = L.sheet, Mx = L.matrix, R = L.read, pad = 3, x0 = Math.min(Sh.x, Mx.x) - pad, x1 = Math.max(Sh.x + Sh.w, Mx.x + Mx.w) + pad, cw = x1 - x0;
+  var W = SAVE_W, M = 48, inner = W - 2 * M, k = inner / cw, mh = (Mx.h + 2 * pad) * k, sh = (Sh.h + 2 * pad) * k, gap = 36;
+  var Hh = Math.round(M + mh + gap + sh + M); Hh += Hh % 2;
+  var top = Math.round((Hh - (mh + gap + sh)) / 2);
+  if (!snap.svg) return Promise.reject(new Error('gemello non disponibile'));
+  return Promise.all([svgCrop(snap.svg, x0, Mx.y - pad, cw, Mx.h + 2 * pad, Math.round(inner)), svgCrop(snap.svg, x0, Sh.y - pad, cw, Sh.h + 2 * pad, Math.round(inner))]).then(function (ims) {
+    var cv = document.createElement('canvas'); cv.width = W; cv.height = Hh; var g = cv.getContext('2d');
+    g.fillStyle = '#f2efe8'; g.fillRect(0, 0, W, Hh);
+    g.drawImage(ims[0], M, top, inner, mh); g.drawImage(ims[1], M, top + mh + gap, inner, sh);
+    return { cv: cv, W: W, H: Hh, xOf: function (ph) { return M + (R.x + ph * R.w / COLS - x0) * k; }, y0: top - 10, y1: top + mh + gap + sh + 10 };
+  });
+}
+function drawHead(g, base, ph) {
+  g.drawImage(base.cv, 0, 0);
+  if (ph == null) return;
+  var x = base.xOf(ph), y0 = base.y0, y1 = base.y1, gr = g.createLinearGradient(x - 16, 0, x + 16, 0);
+  gr.addColorStop(0, 'rgba(255,194,26,0)'); gr.addColorStop(.5, 'rgba(255,194,26,.45)'); gr.addColorStop(1, 'rgba(255,194,26,0)');
+  g.fillStyle = gr; g.fillRect(x - 16, y0, 32, y1 - y0);
+  g.fillStyle = '#ff9d00'; g.fillRect(x - 2, y0, 4, y1 - y0);
+}
+function phAt(t, au) { var u = (t - au.t0) / au.loop; if (u < 0 || u >= SAVE_REPS) return null; return (u - Math.floor(u)) * COLS; }
+
+/* ---- 4 · MP4 ---- */
+function loadVendor(name, glob) {
+  if (window[glob]) return Promise.resolve();
+  return new Promise(function (res, rej) { var s = document.createElement('script'); s.src = 'vendor/' + name; s.onload = function () { res(); }; s.onerror = function () { rej(new Error(name + ' non caricato')); }; document.head.appendChild(s); });
+}
+function pickCfg(list, test) { var i = 0; return (function next() { if (i >= list.length) return Promise.resolve(null); var c = list[i++]; return test(c).then(function (r) { return r && r.supported ? c : next(); }, next); })(); }
+function saveMp4(base, au) {
+  if (!(window.VideoEncoder && window.AudioEncoder && window.AudioData && window.VideoFrame)) return saveMp4Live(base, au);
+  return loadVendor('mp4-muxer.js', 'Mp4Muxer').then(function () {
+    var W = base.W, Hh = base.H, br = 6e6;
+    var vlist = ['avc1.640028', 'avc1.4d0028', 'avc1.42e028', 'avc1.640032'].map(function (c) { return { codec: c, width: W, height: Hh, bitrate: br, framerate: SAVE_FPS, avc: { format: 'avc' } }; });
+    var alist = [{ codec: 'mp4a.40.2', sampleRate: SAVE_SR, numberOfChannels: 2, bitrate: 192000 }, { codec: 'opus', sampleRate: SAVE_SR, numberOfChannels: 2, bitrate: 160000 }];
+    return Promise.all([pickCfg(vlist, function (c) { return VideoEncoder.isConfigSupported(c); }), pickCfg(alist, function (c) { return AudioEncoder.isConfigSupported(c); })]).then(function (cf) {
+      if (!cf[0] || !cf[1]) return saveMp4Live(base, au);
+      var vc = cf[0], ac = cf[1], err = null;
+      var muxer = new Mp4Muxer.Muxer({ target: new Mp4Muxer.ArrayBufferTarget(), video: { codec: 'avc', width: W, height: Hh, frameRate: SAVE_FPS }, audio: { codec: ac.codec == 'opus' ? 'opus' : 'aac', sampleRate: SAVE_SR, numberOfChannels: 2 }, fastStart: 'in-memory', firstTimestampBehavior: 'offset' });
+      var venc = new VideoEncoder({ output: function (ch, meta) { muxer.addVideoChunk(ch, meta); }, error: function (e) { err = e; } });
+      var aenc = new AudioEncoder({ output: function (ch, meta) { muxer.addAudioChunk(ch, meta); }, error: function (e) { err = e; } });
+      venc.configure(vc); aenc.configure(ac);
+      /* audio: tutto il buffer a pezzi da 1024 campioni */
+      var buf = au.buf, n = buf.length, L0 = buf.getChannelData(0), R0 = buf.getChannelData(1), CH = 4096;
+      for (var p = 0; p < n; p += CH) {
+        var m = Math.min(CH, n - p), d = new Float32Array(m * 2); d.set(L0.subarray(p, p + m), 0); d.set(R0.subarray(p, p + m), m);
+        var ad = new AudioData({ format: 'f32-planar', sampleRate: SAVE_SR, numberOfFrames: m, numberOfChannels: 2, timestamp: Math.round(p / SAVE_SR * 1e6), data: d });
+        aenc.encode(ad); ad.close();
+      }
+      var cv = document.createElement('canvas'); cv.width = W; cv.height = Hh; var g = cv.getContext('2d');
+      var dur = n / SAVE_SR, nf = Math.ceil(dur * SAVE_FPS), f = 0;
+      return new Promise(function (res, rej) {
+        (function step() {
+          if (err) return rej(err);
+          var t1 = performance.now();
+          while (f < nf && performance.now() - t1 < 30) {
+            if (venc.encodeQueueSize > 8) break;
+            var t = f / SAVE_FPS; drawHead(g, base, phAt(t, au));
+            var vf = new VideoFrame(cv, { timestamp: Math.round(t * 1e6), duration: Math.round(1e6 / SAVE_FPS) });
+            venc.encode(vf, { keyFrame: f % (SAVE_FPS * 2) == 0 }); vf.close(); f++;
+          }
+          if (f < nf) { setTimeout(step, venc.encodeQueueSize > 8 ? 8 : 0); return; }
+          Promise.all([venc.flush(), aenc.flush()]).then(function () {
+            if (err) throw err; muxer.finalize(); venc.close(); aenc.close();
+            res({ blob: new Blob([muxer.target.buffer], { type: 'video/mp4' }), ext: 'mp4' });
+          }).catch(rej);
+        })();
+      });
+    });
+  });
+}
+/* riserva senza WebCodecs: video registrato in tempo reale (dura quanto i 4 giri) */
+function saveMp4Live(base, au) {
+  return new Promise(function (res, rej) {
+    if (!window.MediaRecorder) return rej(new Error('questo browser non sa creare video'));
+    var types = ['video/mp4;codecs=avc1,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm'], type = '';
+    for (var i = 0; i < types.length; i++) if (MediaRecorder.isTypeSupported(types[i])) { type = types[i]; break; }
+    var ctx = new (window.AudioContext || window.webkitAudioContext)(), dst = ctx.createMediaStreamDestination(), src = ctx.createBufferSource();
+    src.buffer = au.buf; src.connect(dst);
+    var cv = document.createElement('canvas'); cv.width = base.W; cv.height = base.H; var g = cv.getContext('2d'); drawHead(g, base, null);
+    var vs = cv.captureStream(SAVE_FPS), st = new MediaStream(vs.getVideoTracks().concat(dst.stream.getAudioTracks()));
+    var rec = new MediaRecorder(st, type ? { mimeType: type, videoBitsPerSecond: 6e6 } : undefined), parts = [];
+    rec.ondataavailable = function (e) { if (e.data && e.data.size) parts.push(e.data); };
+    rec.onstop = function () { ctx.close(); var mt = rec.mimeType || type || 'video/webm'; res({ blob: new Blob(parts, { type: mt }), ext: /mp4/.test(mt) ? 'mp4' : 'webm' }); };
+    var t0 = 0, raf = 0;
+    function draw() { drawHead(g, base, phAt(ctx.currentTime - t0, au)); if (rec.state == 'recording') raf = requestAnimationFrame(draw); }
+    rec.start(); ctx.resume().then(function () { t0 = ctx.currentTime + .05; src.start(t0); draw(); });
+    src.onended = function () { setTimeout(function () { cancelAnimationFrame(raf); rec.stop(); }, 200); };
+  });
+}
+function saveRender(snap) {
+  var t0 = performance.now();
+  return saveAudio(snap).then(function (au) {
+    return Promise.all([saveMp3(au.buf), saveBase(snap)]).then(function (r) {
+      var base = r[1];
+      return saveMp4(base, au).then(function (v) {
+        return saveList().then(function (list) {
+          var num = list.reduce(function (m, x) { return Math.max(m, x.num || 0); }, 0) + 1;
+          var th = document.createElement('canvas'); th.width = 320; th.height = Math.round(320 * base.H / base.W); th.getContext('2d').drawImage(base.cv, 0, 0, th.width, th.height);
+          return { num: num, name: 'Disegno ' + num, date: snap.date, bpm: snap.S.bpm, read: snap.S.read, reps: SAVE_REPS, dur: au.buf.length / SAVE_SR, mp3: r[0], mp4: v.blob, vext: v.ext, thumb: th.toDataURL('image/jpeg', .8), ms: Math.round(performance.now() - t0) };
+        });
+      });
+    });
+  });
+}
+function saveFile(rec) { var d = new Date(rec.date), p2 = function (n) { return ('0' + n).slice(-2); }; return 'disegno-' + ('00' + rec.num).slice(-3) + '_' + d.getFullYear() + p2(d.getMonth() + 1) + p2(d.getDate()) + '-' + p2(d.getHours()) + p2(d.getMinutes()) + '_' + rec.bpm + 'bpm'; }
+
+/* ---- 5 · cartella sul computer (opzionale, Chrome/Edge): ogni salvataggio ci finisce subito ---- */
+function saveDirLoad() { return saveTx('kv', 'readonly', function (st) { return st.get('dir'); }).then(function (h) { SAVE.dir = h || null; if (h && h.queryPermission) return h.queryPermission({ mode: 'readwrite' }).then(function (p) { SAVE.dirOk = p == 'granted'; }); }).catch(function () {}).then(saveUi); }
+function saveDirPerm(ask) {
+  if (!SAVE.dir || !SAVE.dir.requestPermission) return Promise.resolve(false);
+  return (ask ? SAVE.dir.requestPermission({ mode: 'readwrite' }) : SAVE.dir.queryPermission({ mode: 'readwrite' })).then(function (p) { SAVE.dirOk = p == 'granted'; saveUi(); return SAVE.dirOk; }).catch(function () { return false; });
+}
+function saveDirPick() {
+  if (!window.showDirectoryPicker) { toast('Questo browser non può scrivere in una cartella: usa Scarica tutto'); return; }
+  window.showDirectoryPicker({ id: 'lettore-workshop', mode: 'readwrite' }).then(function (h) {
+    SAVE.dir = h; SAVE.dirOk = true; saveUi(); toast('I prossimi salvataggi vanno anche nella cartella «' + h.name + '»');
+    return saveTx('kv', 'readwrite', function (st) { return st.put(h, 'dir'); });
+  }).catch(function () {});
+}
+function saveToDir(rec) {
+  if (!SAVE.dir || !SAVE.dirOk) return Promise.resolve();
+  var nm = saveFile(rec);
+  function put(name, blob) { return SAVE.dir.getFileHandle(name, { create: true }).then(function (fh) { return fh.createWritable(); }).then(function (w) { return w.write(blob).then(function () { return w.close(); }); }); }
+  return put(nm + '.mp3', rec.mp3).then(function () { return put(nm + '.' + rec.vext, rec.mp4); }).catch(function (e) { SAVE.dirOk = false; saveUi(); toast('Cartella non scrivibile: ' + (e && e.message || e)); });
+}
+
+/* ---- 6 · scarica tutto: zip senza compressione (mp3 e mp4 sono già compressi) ---- */
+var CRC_T = null;
+function crc32(u8, c) { if (!CRC_T) { CRC_T = new Uint32Array(256); for (var n = 0; n < 256; n++) { var x = n; for (var k = 0; k < 8; k++) x = x & 1 ? 0xEDB88320 ^ (x >>> 1) : x >>> 1; CRC_T[n] = x >>> 0; } } c = (c == null ? 0 : c) ^ 0xFFFFFFFF; for (var i = 0; i < u8.length; i++) c = CRC_T[(c ^ u8[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+function zipBlob(files) { /* files: [{name, blob}] */
+  var parts = [], central = [], off = 0, enc = new TextEncoder(), i = 0;
+  function le(n, b) { var a = new Uint8Array(b); for (var k = 0; k < b; k++) a[k] = (n >>> (8 * k)) & 255; return a; }
+  function cat(arr) { var len = arr.reduce(function (s, a) { return s + a.length; }, 0), o = new Uint8Array(len), p = 0; arr.forEach(function (a) { o.set(a, p); p += a.length; }); return o; }
+  return (function next() {
+    if (i >= files.length) {
+      var cd = cat(central), end = cat([le(0x06054b50, 4), le(0, 2), le(0, 2), le(files.length, 2), le(files.length, 2), le(cd.length, 4), le(off, 4), le(0, 2)]);
+      return Promise.resolve(new Blob(parts.concat([cd, end]), { type: 'application/zip' }));
+    }
+    var f = files[i++];
+    return f.blob.arrayBuffer().then(function (ab) {
+      var u = new Uint8Array(ab), crc = crc32(u), nm = enc.encode(f.name), d = new Date(f.date || Date.now());
+      var dt = ((d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1)) & 0xFFFF, dd = (((d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate()) & 0xFFFF;
+      var lh = cat([le(0x04034b50, 4), le(20, 2), le(0x0800, 2), le(0, 2), le(dt, 2), le(dd, 2), le(crc, 4), le(u.length, 4), le(u.length, 4), le(nm.length, 2), le(0, 2), nm]);
+      central.push(cat([le(0x02014b50, 4), le(20, 2), le(20, 2), le(0x0800, 2), le(0, 2), le(dt, 2), le(dd, 2), le(crc, 4), le(u.length, 4), le(u.length, 4), le(nm.length, 2), le(0, 2), le(0, 2), le(0, 2), le(0, 2), le(0, 4), le(off, 4), nm]));
+      parts.push(lh, f.blob); off += lh.length + u.length;
+      return next();
+    });
+  })();
+}
+function saveZipAll(btn) {
+  saveList().then(function (list) {
+    if (!list.length) { toast('Archivio vuoto: premi SALVA dopo aver fatto suonare un foglio'); return; }
+    var lbl = btn.textContent; btn.disabled = true; btn.textContent = 'Preparo lo zip…';
+    var files = []; list.slice().reverse().forEach(function (r) { var nm = saveFile(r); files.push({ name: nm + '.mp3', blob: r.mp3, date: r.date }, { name: nm + '.' + r.vext, blob: r.mp4, date: r.date }); });
+    zipBlob(files).then(function (z) {
+      var d = new Date(), u = URL.createObjectURL(z); dl(u, 'workshop-' + d.getFullYear() + ('0' + (d.getMonth() + 1)).slice(-2) + ('0' + d.getDate()).slice(-2) + '.zip'); setTimeout(function () { URL.revokeObjectURL(u); }, 60000);
+    }).catch(function (e) { toast('Zip non riuscito: ' + (e && e.message || e)); }).then(function () { btn.disabled = false; btn.textContent = lbl; });
+  });
+}
+var saveUrls = [];
+function saveRenderList() {
+  var el = document.getElementById('saveList'); if (!el) return;
+  saveList().then(function (list) {
+    saveUrls.forEach(function (u) { URL.revokeObjectURL(u); }); saveUrls = [];
+    var tot = list.reduce(function (s, r) { return s + (r.mp3 ? r.mp3.size : 0) + (r.mp4 ? r.mp4.size : 0); }, 0);
+    document.getElementById('saveInfo').textContent = list.length ? list.length + ' disegni · ' + (tot / 1048576).toFixed(1) + ' MB in questo browser' : 'Ancora niente: premi SALVA dopo aver fatto suonare un foglio.';
+    [].forEach.call(document.querySelectorAll('.saveN'), function (e) { e.textContent = list.length; });
+    el.innerHTML = '';
+    list.forEach(function (r) {
+      var it = document.createElement('div'); it.className = 'saveit';
+      var d = new Date(r.date);
+      it.innerHTML = '<img alt="" src="' + r.thumb + '"><div><b>' + esc(r.name) + '</b><span class="muted"> ' + d.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' }) + ' · ' + r.bpm + ' bpm · ' + fmtDur(r.dur) + '</span><div class="acts"><button class="btn sm" data-a="mp4">' + r.vext.toUpperCase() + '</button><button class="btn sm" data-a="mp3">MP3</button><button class="btn sm" data-a="del">Elimina</button></div></div>';
+      it.querySelector('[data-a=mp4]').onclick = function () { var u = URL.createObjectURL(r.mp4); saveUrls.push(u); dl(u, saveFile(r) + '.' + r.vext); };
+      it.querySelector('[data-a=mp3]').onclick = function () { var u = URL.createObjectURL(r.mp3); saveUrls.push(u); dl(u, saveFile(r) + '.mp3'); };
+      var del = it.querySelector('[data-a=del]'), armed = 0;
+      del.onclick = function () { if (Date.now() - armed < 3000) { saveTx('salvati', 'readwrite', function (st) { return st.delete(r.id); }).then(saveRenderList); return; } armed = Date.now(); del.textContent = 'Sicuro?'; setTimeout(function () { del.textContent = 'Elimina'; }, 3000); };
+      el.appendChild(it);
+    });
+  }).catch(function () {});
+}
+function saveUi() {
+  var busy = SAVE.busy || SAVE.q.length;
+  [].forEach.call(document.querySelectorAll('.bSave'), function (b) { b.classList.toggle('busy', !!busy); b.title = busy ? 'Sto preparando ' + (SAVE.q.length + (SAVE.busy ? 1 : 0)) + ' salvataggi: puoi già salvare il prossimo' : 'Salva il disegno che sta suonando: MP3 + MP4, 4 giri'; });
+  var st = document.getElementById('saveState'); if (st) st.textContent = busy ? 'preparo ' + (SAVE.q.length + (SAVE.busy ? 1 : 0)) + '…' : '';
+  var dh = document.getElementById('saveDirInfo'); if (dh) dh.textContent = SAVE.dir ? ('Cartella: «' + SAVE.dir.name + '»' + (SAVE.dirOk ? ' · attiva' : ' · si riattiva al prossimo SALVA')) : (window.showDirectoryPicker ? 'Nessuna cartella: i file restano nel browser' : 'Questo browser non scrive nelle cartelle: usa Scarica tutto');
+}
+
 /* v11 · schermo intero: la .stage (camera + disegni) va sopra a tutto; con "Solo camera" si vede solo il video dal vivo */
 var FS = { on: false, clean: true, idleT: null };
 try { FS.clean = localStorage.getItem('lettore-v11-pulito') != '0'; } catch (e) {}
 function fsStage() { return document.getElementById('view').parentNode; }
-function fsPoke() { var st = fsStage(); st.classList.remove('idle'); clearTimeout(FS.idleT); if (FS.on) FS.idleT = setTimeout(function () { st.classList.add('idle'); }, 2500); }
+function fsPoke() { var st = fsStage(); st.classList.remove('idle'); clearTimeout(FS.idleT); if (FS.on) FS.idleT = setTimeout(function () { if (!FS.drawer) st.classList.add('idle'); }, 2500); }
+function fsSync() { var b = document.getElementById('bFsPlay'); if (b) { b.textContent = S.playing ? '■' : '▶'; b.setAttribute('aria-pressed', !!S.playing); } var v = document.getElementById('fsBpm'); if (v) v.textContent = S.bpm; bpmPresetSync(); }
+var fsDock = null;
+function fsDrawer(open) {
+  var db = document.querySelector('.dockbox'), st = fsStage(); if (!db) return;
+  if (FS.on && !fsDock) { fsDock = { p: db.parentNode, n: db.nextSibling }; st.appendChild(db); db.classList.add('fsDrawer'); }
+  if (!FS.on && fsDock) { db.classList.remove('fsDrawer', 'open'); fsDock.p.insertBefore(db, fsDock.n); fsDock = null; }
+  var o = FS.on && !!open; db.classList.toggle('open', o); st.classList.toggle('drawer', o); FS.drawer = o;
+  var b = document.getElementById('bFsSet'); if (b) b.setAttribute('aria-pressed', o);
+}
 function fsSet(on) {
-  var st = fsStage(); FS.on = !!on;
+  var st = fsStage(); FS.on = !!on; fsDrawer(false);
   st.classList.toggle('fs', FS.on); st.classList.toggle('clean', FS.on && FS.clean); document.body.classList.toggle('fsOn', FS.on);
   var b = document.getElementById('bFull'); b.textContent = FS.on ? '✕ Esci' : '⛶ Schermo intero'; b.setAttribute('aria-pressed', FS.on);
   if (FS.on) { if (!document.fullscreenElement && st.requestFullscreen) st.requestFullscreen().catch(function () {}); }
@@ -4124,6 +4515,15 @@ function buildUI() {
   })();
   $('rZoom').oninput = function () { setZoom(this.value); };
   $('bFull').onclick = function (e) { e.stopPropagation(); fsSet(!FS.on); };
+  $('bFsSet').onclick = function (e) { e.stopPropagation(); fsDrawer(!FS.drawer); };
+  $('bFsPlay').onclick = function (e) { e.stopPropagation(); initAudioSafe(); togglePlay(); fsSync(); };
+  [].forEach.call(document.querySelectorAll('.bpmp, .bpmrow'), function (g) { var fs = g.classList.contains('bpmp');
+    BPM_PRESETS.forEach(function (p) { var b = document.createElement('button'); b.type = 'button'; b.dataset.bpmp = p[1]; b.setAttribute('aria-pressed', 'false'); b.innerHTML = esc(p[0]) + '<small>' + p[1] + '</small>'; b.title = p[0] + ': ' + p[1] + ' bpm';
+      b.onclick = function (e) { e.stopPropagation(); setBpmPreset(p[0], p[1]); fsSync(); }; g.appendChild(b); }); });
+  [].forEach.call(document.querySelectorAll('.bSave'), function (b) { b.onclick = function (e) { e.stopPropagation(); saveNow(); }; });
+  $('bSaveZip').onclick = function () { saveZipAll(this); };
+  $('bSaveDir').onclick = saveDirPick;
+  saveDirLoad(); saveRenderList(); saveUi(); setInterval(fsSync, 300);
   $('bClean').onclick = function (e) { e.stopPropagation(); fsClean(!FS.clean); };
   $('bClean').setAttribute('aria-pressed', FS.clean);
   document.addEventListener('fullscreenchange', function () { if (!document.fullscreenElement && FS.on) fsSet(false); });

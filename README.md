@@ -38,6 +38,17 @@ La camera dal vivo riempie lo schermo e tutte le impostazioni spariscono. In sch
   Spento: si vedono anche zone, note e matrice riconosciute. Scelta salvata (`lettore-v11-pulito`).
 - I pulsanti spariscono da soli dopo 2,5 s senza muovere il mouse. La lettura e la musica continuano.
 
+### v11.1 (workshop)
+- **Impostazioni a schermo intero**: ☰ Impostazioni apre il pannello (Comandi, Impostazioni, Mixer…) come cassetto a destra.
+- **Tempo pronto**: Hip Hop 90 · Rap 100 · Reggaeton 95 · House 124 bpm (gli stessi dei kit del mixer), in Comandi › Tempo e nella barra a schermo intero.
+- **● SALVA**: un clic = "foto virtuale" di quello che il programma ha letto (note, matrice, impostazioni, mixer). In sottofondo crea
+  un **MP3** e un **MP4** (1080 px: matrice sopra, foglio A4 sotto, linea del tempo, stesso audio), 4 giri + 2 s di coda.
+  L'audio si calcola con una seconda copia di `sound-v8.js` in un OfflineAudioContext (più veloce del tempo reale, nessun rumore);
+  il video con WebCodecs + `vendor/mp4-muxer.js` (MIT), con riserva MediaRecorder. Si può premere SALVA di nuovo subito: c'è una coda.
+- **Archivio** (IndexedDB `lettore-v11`): Comandi › Salva il disegno → **Scarica tutto (.zip)**. Con **Cartella sul computer…** (Chrome/Edge)
+  ogni salvataggio viene scritto anche lì: se la cartella è dentro Google Drive / iCloud / OneDrive finisce nel cloud da sola.
+- Camera: letta a piena risoluzione 1920 px (prima 1600) per le linee sottili.
+
 ## Versione 10 (camera grandangolare vicina)
 
 `v10.html` = v9 + lettura con la camera Innomaker grandangolare (110-130°) a ~20 cm, centrale, puntata in basso:
