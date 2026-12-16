@@ -936,7 +936,8 @@ function homography(src, dst) {
 /* v10: proj sa della lente. Un'omografia "lo" va dal piano (mm) all'immagine VERA della camera (con il barile);
    una "li" parte dall'immagine vera e va al piano. Senza lente (k = 0) è identica alla v9. */
 function proj(H, x, y) {
-  if (H.wu) x = H.wu(x, y); /* v10: correzione a pezzi delle colonne della matrice (tplWarpFit) */
+  if (H.wu) x = H.wu(x, y);
+/* v10: correzione a pezzi delle colonne della matrice (tplWarpFit) */
   if (H.li && LENS.k) { var q0 = lensU(x, y); x = q0[0]; y = q0[1]; }
   var w = H[6] * x + H[7] * y + H[8], u = (H[0] * x + H[1] * y + H[2]) / w, v = (H[3] * x + H[4] * y + H[5]) / w;
   return H.lo && LENS.k ? lensD(u, v) : [u, v];
@@ -1254,6 +1255,7 @@ function grab() {
   else fctx.drawImage(src, 0, 0, w, h);
   img = fctx.getImageData(0, 0, w, h);
   if (S.warm !== false && warmFix(img)) fctx.putImageData(img, 0, 0); /* così anche la ricerca dei bordi (che legge il canvas) vede la carta neutra */
+  if (BRK.mask && sheetLock) brkMaskImg(img); /* v11.2: gli angoli neri (e i magneti) non sono note né forme: li sbianco solo nell'immagine che si legge */
   grabbed = source == 'image' ? stillImage : null;
   return true;
 }
@@ -1818,7 +1820,227 @@ function otsu(hist, total) {
 }
 /* trova il foglio bianco più grande su uno sfondo più scuro e ne restituisce i 4 angoli (px del frame) */
 var DET_W = 640; /* risoluzione della ricerca dei fogli: abbastanza per una striscia lontana */
+/* ---------------- v11.2 · angoli neri a L (prototipo con base bianca) ----------------
+   Sulla base bianca la carta non si stacca dallo sfondo: i bordi del foglio e della matrice non si vedono. Si vedono bene
+   invece gli 8 angoli neri a L che li inquadrano (4 per il foglio A4, 4 per la matrice). Qui:
+   1. maschera "nero" (molto più scuro del bianco intorno, poco colore) su un'immagine piccola (960 px);
+   2. pezzi connessi della grandezza giusta con forma a L: per ognuno capisco quale angolo è (alto-sinistra, alto-destra…)
+      dalle due braccia piene lungo i lati del suo riquadro, e prendo il vertice INTERNO (dove sta l'angolo della carta);
+   3. tra tutti i quadrilateri possibili (un angolo per tipo) scelgo la coppia foglio + matrice che sta sullo stesso piano:
+      foglio 297 × 210, matrice ~297 × 74 sopra o sotto, con la prospettiva e la lente tolte;
+   4. con gli 8 vertici stimo anche la curvatura della lente (la matrice, vicina ai bordi dell'immagine, deve tornare un
+      rettangolo dritto nel piano del foglio).
+   Gli angoli trovati così sono già quelli giusti: niente rifinitura sui bordi (sul bianco sbaglierebbe). */
+var stripBrkReg = null;
+function brkMaskImg(im) {
+  var d = im.data, W = im.width, Hh = im.height;
+  BRK.mask.forEach(function (b) {
+    var x0 = Math.max(0, b[0] | 0), y0 = Math.max(0, b[1] | 0), x1 = Math.min(W - 1, Math.ceil(b[2])), y1 = Math.min(Hh - 1, Math.ceil(b[3])), x, y, i, rs = [], gs = [], bs = [];
+    if (x1 <= x0 || y1 <= y0) return;
+    /* colore della carta/base intorno: mediana del bordo del riquadro (il più chiaro della metà) */
+    function add(xx, yy) { var k = (yy * W + xx) * 4; rs.push(d[k]); gs.push(d[k + 1]); bs.push(d[k + 2]); }
+    for (x = x0; x <= x1; x += 2) { add(x, y0); add(x, y1); } for (y = y0; y <= y1; y += 2) { add(x0, y); add(x1, y); }
+    function hi(a) { a.sort(function (p, q) { return p - q; }); return a[Math.floor(a.length * .75)]; }
+    var R = hi(rs), G = hi(gs), B = hi(bs);
+    for (y = y0; y <= y1; y++) for (x = x0; x <= x1; x++) { i = (y * W + x) * 4; d[i] = R; d[i + 1] = G; d[i + 2] = B; }
+  });
+}
+var BRK = { info: null, pts: [], on: true, dbg: [], dbgOn: false };
+function brkDetect() {
+  var W0 = frame.width, H0 = frame.height; if (!W0) return null;
+  var sc = Math.min(1, 960 / W0), w = Math.round(W0 * sc), h = Math.round(H0 * sc), n = w * h, i, x, y;
+  small.width = w; small.height = h; sctx.drawImage(frame, 0, 0, w, h);
+  var d = sctx.getImageData(0, 0, w, h).data, lum = new Uint8Array(n), sat = new Uint8Array(n);
+  for (i = 0; i < n; i++) { var r = d[4 * i], g = d[4 * i + 1], b = d[4 * i + 2], mx = Math.max(r, g, b), mn = Math.min(r, g, b); lum[i] = (r * .3 + g * .59 + b * .11) | 0; sat[i] = mx ? ((mx - mn) * 255 / mx) | 0 : 0; }
+  /* bianco intorno: media locale (immagine integrale) in un quadrato di lato ~1/20 dell'immagine */
+  var R = Math.max(6, Math.round(w / 40)), I = new Float64Array((w + 1) * (h + 1));
+  for (y = 0; y < h; y++) { var row = 0; for (x = 0; x < w; x++) { row += lum[y * w + x]; I[(y + 1) * (w + 1) + x + 1] = I[y * (w + 1) + x + 1] + row; } }
+  var dark = new Uint8Array(n);
+  for (y = 0; y < h; y++) { var y0 = Math.max(0, y - R), y1 = Math.min(h, y + R + 1);
+    for (x = 0; x < w; x++) { var x0 = Math.max(0, x - R), x1 = Math.min(w, x + R + 1), bg = (I[y1 * (w + 1) + x1] - I[y0 * (w + 1) + x1] - I[y1 * (w + 1) + x0] + I[y0 * (w + 1) + x0]) / ((x1 - x0) * (y1 - y0)), k = y * w + x;
+      if (lum[k] < bg * .62 && lum[k] < 125 && sat[k] < 120) dark[k] = 1; } }
+  /* pezzi connessi (8 vicini) */
+  BRK.dbg = []; var lab = new Int32Array(n), stack = new Int32Array(n), cands = [], id = 0, minA = w * .007, maxA = w * .075;
+  for (i = 0; i < n; i++) {
+    if (!dark[i] || lab[i]) continue;
+    id++; var sp = 0, cnt = 0, x0b = 1e9, x1b = -1, y0b = 1e9, y1b = -1, big = false; stack[sp++] = i; lab[i] = id;
+    while (sp) {
+      var k2 = stack[--sp], kx = k2 % w, ky = (k2 / w) | 0; cnt++;
+      if (kx < x0b) x0b = kx; if (kx > x1b) x1b = kx; if (ky < y0b) y0b = ky; if (ky > y1b) y1b = ky;
+      if (x1b - x0b > maxA * 1.6 || y1b - y0b > maxA * 1.6) big = true;
+      for (var dy = -1; dy <= 1; dy++) for (var dx = -1; dx <= 1; dx++) { if (!dx && !dy) continue; var qx = kx + dx, qy = ky + dy; if (qx < 0 || qy < 0 || qx >= w || qy >= h) continue; var q = qy * w + qx; if (dark[q] && !lab[q]) { lab[q] = id; stack[sp++] = q; } }
+    }
+    if (BRK.dbgOn) BRK.dbg.push([x0b, y0b, x1b - x0b + 1, y1b - y0b + 1, cnt, big]);
+    if (big || cnt < 10) continue;
+    var bw = x1b - x0b + 1, bh = y1b - y0b + 1; if (Math.max(bw, bh) < minA || Math.max(bw, bh) > maxA || Math.min(bw, bh) < 3) continue;
+    var fill = cnt / (bw * bh); if (fill < .12 || fill > .7) continue;
+    var L = brkShape(lab, id, w, x0b, y0b, x1b, y1b); if (!L) continue;
+    L.p = [L.p[0] / sc, L.p[1] / sc]; L.size = Math.max(bw, bh) / sc; L.fill = fill; L.box = [x0b / sc, y0b / sc, (x1b + 1) / sc, (y1b + 1) / sc]; cands.push(L);
+  }
+  BRK.pts = cands;
+  return brkPair(cands, W0, H0);
+}
+/* forma a L: il baricentro dei pixel sta spostato verso il vertice e il quadrante opposto del riquadro è vuoto.
+   (Più tollerante di un controllo sulle braccia: in prospettiva le L sono schiacciate e storte, a volte con il magnete attaccato) */
+function brkShape(lab, id, w, x0, y0, x1, y1) {
+  var bw = x1 - x0 + 1, bh = y1 - y0 + 1, x, y, sx = 0, sy = 0, cnt = 0, px = [];
+  for (y = y0; y <= y1; y++) for (x = x0; x <= x1; x++) if (lab[y * w + x] == id) { sx += x; sy += y; cnt++; px.push(x, y); }
+  var ox = (sx / cnt - x0 + .5) / bw - .5, oy = (sy / cnt - y0 + .5) / bh - .5;
+  if (Math.abs(ox) + Math.abs(oy) < .06) return null; /* simmetrico: puntino, rombo, ovale */
+  /* tipo = l'angolo il cui quadrante opposto è il più vuoto (il baricentro non deve dire il contrario) */
+  function oppOf(L0, T0) { var hx0 = L0 ? x0 + Math.floor(bw * .5) : x0, hx1 = L0 ? x1 : x1 - Math.floor(bw * .5), hy0 = T0 ? y0 + Math.floor(bh * .5) : y0, hy1 = T0 ? y1 : y1 - Math.floor(bh * .5), oc = 0, on = 0;
+    for (y = hy0; y <= hy1; y++) for (x = hx0; x <= hx1; x++) { on++; if (lab[y * w + x] == id) oc++; } return on ? oc / on : 1; }
+  var best = null;
+  [[true, true], [false, true], [false, false], [true, false]].forEach(function (lt) {
+    if ((lt[0] && ox > .06) || (!lt[0] && ox < -.06) || (lt[1] && oy > .06) || (!lt[1] && oy < -.06)) return;
+    var o = oppOf(lt[0], lt[1]); if (!best || o < best.o) best = { o: o, l: lt[0], t: lt[1] }; });
+  if (!best || best.o > .26) return null;
+  var left = best.l, top = best.t, t = (top ? 't' : 'b') + (left ? 'l' : 'r'), opp = best.o;
+  /* vertice esterno = il pixel più in fuori nella direzione dell'angolo; vertice interno = spostato dello spessore delle braccia */
+  var sxd = left ? -1 : 1, syd = top ? -1 : 1, bi = 0, bv = -1e9;
+  for (var i = 0; i < px.length; i += 2) { var v = px[i] * sxd + px[i + 1] * syd; if (v > bv) { bv = v; bi = i; } }
+  var th = Math.min(cnt / (bw + bh), Math.min(bw, bh) * .45);
+  return { t: t.replace('tl', 'tl').replace('tr', 'tr'), s: 1 - opp + Math.min(.3, Math.abs(ox) + Math.abs(oy)), p: [px[bi] + .5 - sxd * th, px[bi + 1] + .5 - syd * th], th: th, opp: opp };
+}
+/* la coppia foglio + matrice più credibile. Sul prototipo foglio e matrice NON stanno alla stessa altezza (c'è uno scalino),
+   quindi non li metto sullo stesso piano: uso che i due piani sono paralleli e i rettangoli allineati, cioè (lente tolta)
+   i lati sinistro/destro di foglio e matrice puntano allo stesso punto di fuga, e così i lati alto/basso.
+   Più: matrice attaccata sopra o sotto al foglio, larga circa uguale, molto più allungata del foglio. */
+function brkLines(q) { var u = q.map(lensUP); function ln(a, b) { return [a[1] - b[1], b[0] - a[0], a[0] * b[1] - a[1] * b[0]]; } return { u: u, l: ln(u[0], u[3]), r: ln(u[1], u[2]), t: ln(u[0], u[1]), b: ln(u[3], u[2]) }; }
+function cross3(a, b) { return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]; }
+function vpErr(V, a, b) { /* angolo tra il segmento a-b e la direzione da a verso il punto di fuga V */
+  var dx = b[0] - a[0], dy = b[1] - a[1], vx, vy, n = Math.hypot(V[0], V[1]);
+  if (Math.abs(V[2]) * 1e4 > n) { vx = V[0] / V[2] - a[0]; vy = V[1] / V[2] - a[1]; } else { vx = V[0]; vy = V[1]; }
+  var e = Math.abs(Math.atan2(dx * vy - dy * vx, dx * vx + dy * vy)); return Math.min(e, Math.PI - e); }
+function brkPairCost(s, m) {
+  /* sopra o sotto, attaccati, larghi uguale, allineati */
+  var sY0 = (s.q[0][1] + s.q[1][1]) / 2, sY1 = (s.q[3][1] + s.q[2][1]) / 2, mY0 = (m.q[0][1] + m.q[1][1]) / 2, mY1 = (m.q[3][1] + m.q[2][1]) / 2, sh = sY1 - sY0, below = mY0 > (sY0 + sY1) / 2;
+  var gap = below ? mY0 - sY1 : sY0 - mY1; if (gap < -sh * .08 || gap > sh * 1.2) return 1e9;
+  var sc = Math.max(0, gap / sh - .45);
+  var sw = below ? s.q[2][0] - s.q[3][0] : s.q[1][0] - s.q[0][0], mw = below ? m.q[1][0] - m.q[0][0] : m.q[2][0] - m.q[3][0], wr = mw / Math.max(1, sw);
+  if (wr < .6 || wr > 2.6) return 1e9; sc += Math.abs(Math.log(wr / 1.15)) * .6;
+  var sx = (s.q[0][0] + s.q[1][0] + s.q[2][0] + s.q[3][0]) / 4, mx = (m.q[0][0] + m.q[1][0] + m.q[2][0] + m.q[3][0]) / 4; sc += Math.abs(sx - mx) / Math.max(1, sw) * 1.5;
+  /* i lati vicini (basso del foglio / alto della matrice, o viceversa) sono quasi paralleli */
+  function ang(a, b) { return Math.atan2(b[1] - a[1], b[0] - a[0]); }
+  var a1 = below ? ang(s.q[3], s.q[2]) : ang(s.q[0], s.q[1]), a2 = below ? ang(m.q[0], m.q[1]) : ang(m.q[3], m.q[2]); sc += Math.abs(a1 - a2) * 2;
+  /* i lati sinistri (e i destri) pendono dalla stessa parte */
+  var sl = s.q[3][0] - s.q[0][0], ml = m.q[3][0] - m.q[0][0], sr2 = s.q[2][0] - s.q[1][0], mr = m.q[2][0] - m.q[1][0];
+  if (sl * ml < 0 && Math.abs(sl) > sh * .15 && Math.abs(ml) > sh * .15) sc += .4; if (sr2 * mr < 0 && Math.abs(sr2) > sh * .15 && Math.abs(mr) > sh * .15) sc += .4;
+  if (m.raw < s.raw * 1.5) return 1e9;
+  sc += (8 - s.conf - m.conf) * .15;
+  return sc;
+}
+function brkPair(cands, W0, H0) {
+  var by = { tl: [], tr: [], br: [], bl: [] };
+  cands.forEach(function (c) { by[c.t].push(c); });
+  Object.keys(by).forEach(function (t) { by[t].sort(function (a, b) { return b.s - a.s; }); by[t] = by[t].slice(0, 12); });
+  var quads = [], minW = W0 * .12;
+  by.tl.forEach(function (a) { by.tr.forEach(function (b) {
+    if (b.p[0] - a.p[0] < minW) return;
+    by.br.forEach(function (c) { if (c.p[1] - b.p[1] < minW * .1) return;
+      by.bl.forEach(function (e) { if (e.p[1] - a.p[1] < minW * .1 || c.p[0] - e.p[0] < minW) return;
+        var q = [a.p, b.p, c.p, e.p]; if (!convex(q)) return;
+        var sz = [a.size, b.size, c.size, e.size], sr = Math.max.apply(null, sz) / Math.min.apply(null, sz); if (sr > 3.2) return;
+        /* lati alto e basso quasi paralleli nell'immagine (la camera guarda dritta, non ruotata) */
+        var at = Math.atan2(b.p[1] - a.p[1], b.p[0] - a.p[0]), ab = Math.atan2(c.p[1] - e.p[1], c.p[0] - e.p[0]); if (Math.abs(at - ab) > .3 || Math.abs(at) > .5) return;
+        /* lato sinistro e destro lunghi uguale (la camera è al centro) */
+        var hl = Math.hypot(e.p[0] - a.p[0], e.p[1] - a.p[1]), hr = Math.hypot(c.p[0] - b.p[0], c.p[1] - b.p[1]), lr = Math.max(hl, hr) / Math.max(1, Math.min(hl, hr)); if (lr > 1.7) return;
+        quads.push({ q: q, raw: quadAspect(q), L: [a, b, c, e], conf: a.s + b.s + c.s + e.s - (lr - 1) - Math.abs(at - ab) * 2 });
+      }); }); }); });
+  var best = null;
+  quads.forEach(function (s) {
+    if (s.raw < 1.1 || s.raw > 5) return;
+    quads.forEach(function (m) {
+      if (m === s || m.raw < 2.4 || m.L.some(function (p) { return s.L.indexOf(p) >= 0; })) return;
+      var sc = brkPairCost(s, m); if (sc < 1.6 && (!best || sc < best.sc)) best = { sc: sc, s: s, m: m };
+    });
+  });
+  BRK.info = best ? { sc: +best.sc.toFixed(3), strip: true, cands: cands.length, quads: quads.length } : { cands: cands.length, quads: quads.length };
+  if (!best) return null;
+  /* la curvatura della lente resta quella imparata: con lo scalino tra foglio e matrice gli 8 angoli non bastano a misurarla.
+     Provato sullo screenshot del prototipo: la matrice si legge giusta con k da -0,30 a -0,40 (camera Innomaker: -0,33).
+     Se in automatico è rimasto un valore fuori da quella zona (es. imparato su un'altra camera), riparto da -0,33 */
+  if (LENS.auto && !sheetLock && (LENS.k > -.22 || LENS.k < -.5)) { LENS.k = -.33; LENS.ver++; lensSave(); logEvent('grandangolo: curvatura -0,33 (camera Innomaker, angoli neri)'); }
+  try { brkEdgeLens(best.m.q, !sheetLock); } catch (e) {} /* k solo prima dell'aggancio del foglio; il bordo davanti sempre */
+  BRK.mask = best.s.L.concat(best.m.L).map(function (L) { var b = L.box, mw = (b[2] - b[0]) * .3 + 3, mh = (b[3] - b[1]) * .3 + 3; return [b[0] - mw, b[1] - mh, b[2] + mw, b[3] + mh]; });
+  var sq = best.s.q.map(function (p) { return p.slice(); }); sq.brk = true;
+  var mq = best.m.q.map(function (p) { return p.slice(); }); mq.brk = true; mq.snap = !!best.m.q.snap;
+  return { sheet: sq, strip: mq };
+}
+BRK.evalPair = function (sq, mq, k) { var k0 = LENS.k; if (k != null) LENS.k = k; var r = { pair: brkPairCost({ q: sq, raw: quadAspect(sq), conf: 4 }, { q: mq, raw: quadAspect(mq), conf: 4 }) }; LENS.k = k0; return r; };
+function convex(q) { var s = 0; for (var i = 0; i < 4; i++) { var a = q[i], b = q[(i + 1) % 4], c = q[(i + 2) % 4], z = (b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]); if (!z) return false; if (!s) s = z > 0 ? 1 : -1; else if ((z > 0 ? 1 : -1) != s) return false; } return true; }
+/* curvatura della lente dai bordi lunghi della matrice: il cartoncino (grigio chiaro) sta sulla base bianca e il suo bordo
+   davanti alla camera è la retta più piegata dell'immagine. Tra i due angoli neri di ogni lato lungo cerco, in verticale, il
+   gradino "dentro più scuro / fuori più chiaro" vicino alla curva prevista con il k attuale, poi scelgo il k che rende dritti i
+   punti trovati (stesso lensCost dei bordi carta). Due giri: il secondo cerca vicino alla curva del primo.
+   (Gli 8 angoli da soli non bastano: foglio e matrice stanno a due altezze diverse, c'è uno scalino.) */
+function brkEdgeLens(q, learn) {
+  if (!img) return;
+  var d = img.data, W = img.width, Hh = img.height, sc = W / 1600, R = Math.round(70 * sc), g = Math.max(2, Math.round(2 * sc)), w = Math.max(3, Math.round(5 * sc));
+  function lum(x, y) { x = x | 0; y = y | 0; if (x < 0 || y < 0 || x >= W || y >= Hh) return -1; var i = (y * W + x) * 4; return d[i] * .3 + d[i + 1] * .59 + d[i + 2] * .11; }
+  function edge(A, B, out) { /* out = +1: fuori è in basso */
+    var a = lensUP(A), b = lensUP(B), P = [], N = 48;
+    for (var n = 3; n <= N - 3; n++) { var t = n / N, p = lensD(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t), x = p[0], best = null;
+      var col = []; for (var o = -R - w - g; o <= R + w + g; o++) { var y = Math.round(p[1]) + o, s2 = 0, m = 0; for (var dx = -2; dx <= 2; dx++) { var L = lum(x + dx * sc, y); if (L >= 0) { s2 += L; m++; } } col.push(m ? s2 / m : -1); }
+      for (o = -R; o <= R; o++) { var c = o + R + w + g, fo = 0, fi = 0, ok = true;
+        for (var k = g; k < g + w; k++) { var v1 = col[c + out * k], v2 = col[c - out * k]; if (v1 < 0 || v2 < 0) { ok = false; break; } fo += v1; fi += v2; }
+        if (!ok || fi / w < 110) continue; /* dentro nero = una forma disegnata, non il bordo */ var e = (fo - fi) / w - Math.abs(o) * .04; if (!best || e > best.e) best = { e: e, y: p[1] + o }; }
+      if (best && best.e > 10) P.push([x, best.y]); }
+    return P;
+  }
+  var k0 = LENS.k, res = null;
+  function fitFrom(kS) { /* 3 giri: cerco il bordo vicino alla curva prevista, stimo k, ricomincio con il k nuovo */
+    var out = null; LENS.k = kS;
+    for (var it = 0; it < 3; it++) {
+      var bot = edge(q[3], q[2], 1); /* solo il lato davanti: quello dietro sta vicino al centro (quasi non si piega) e lì c'è anche la riga della fessura */
+      if (bot.length < 24) break;
+      var sides = [bot], best = null, k; for (k = LENS_MIN; k <= LENS_MAX + 1e-9; k += .02) { var c = lensCost(k, sides); if (!best || c < best.c) best = { k: k, c: c }; }
+      var lo = Math.max(LENS_MIN, best.k - .02), hi = Math.min(LENS_MAX, best.k + .02);
+      for (var j = 0; j < 14; j++) { var aa = hi - (hi - lo) * .618, bb = lo + (hi - lo) * .618; if (lensCost(aa, sides) < lensCost(bb, sides)) hi = bb; else lo = aa; }
+      var kN = (lo + hi) / 2; out = { k: +kN.toFixed(3), err: +lensCost(kN, sides).toFixed(2), err0: +lensCost(k0, sides).toFixed(2), pts: bot.length, from: kS, tag: 'bordo davanti matrice' };
+      if (BRK.dbgOn) BRK.edgePts = [[], bot];
+      if (kN < -.55 || kN > 0) { out.skip = true; break; } /* fuori dalla zona delle camere vere: non mi fido */
+      LENS.k = kN;
+    }
+    LENS.k = k0; return out;
+  }
+  if (LENS.auto && learn) {
+    /* parto dal k attuale e da un valore tipico del grandangolo vicino: tengo il più dritto */
+    [k0, -.42].forEach(function (kS) { var o = fitFrom(kS); if (o && !o.skip && (!res || res.skip || o.err < res.err)) res = o; else if (!res) res = o; });
+    if (res && !res.skip) LENS.k = res.k;
+  }
+  if (LENS.auto && learn) LENS.fit = res;
+  if (!res || res.skip || Math.abs(LENS.k - k0) < .004) LENS.k = k0;
+  else {
+    if (source == 'cam' && LENS.fitN) LENS.k = k0 + (LENS.k - k0) * .5; /* camera: a metà, niente salti */
+    LENS.fitN = (LENS.fitN || 0) + 1; LENS.ver++; lensSave();
+    logEvent('grandangolo dal bordo della matrice: ' + LENS.k.toFixed(2) + ' (punti ' + res.pts + ')');
+  }
+  /* lato lungo davanti: gli angoli neri di sotto possono stare un po' fuori dal cartoncino. Il bordo vero della carta, con la
+     lente giusta, è una retta: sposto lì i due angoli di sotto (stessi lati sinistro e destro) */
+  var bot = edge(q[3], q[2], 1); if (bot.length < 24) return;
+  var U = bot.map(lensUP), Lf = fitLine(U);
+  var r = U.map(function (p) { return Math.abs((p[0] - Lf.x) * -Lf.dy + (p[1] - Lf.y) * Lf.dx); }), lim = r.slice().sort(function (a, b) { return a - b; })[Math.floor(r.length * .75)];
+  U = U.filter(function (p, i) { return r[i] <= lim; }); Lf = fitLine(U);
+  var bad = U.some(function (p) { return Math.abs((p[0] - Lf.x) * -Lf.dy + (p[1] - Lf.y) * Lf.dx) > 6 * sc; }); if (bad) return;
+  var B = [Lf.x, Lf.y, Lf.x + Lf.dx, Lf.y + Lf.dy], u0 = lensUP(q[0]), u1 = lensUP(q[1]), u2 = lensUP(q[2]), u3 = lensUP(q[3]);
+  function X(a, b, c, d) { var den = (a[0] - b[0]) * (c[1] - d[1]) - (a[1] - b[1]) * (c[0] - d[0]); if (Math.abs(den) < 1e-9) return null;
+    var t = ((a[0] - c[0]) * (c[1] - d[1]) - (a[1] - c[1]) * (c[0] - d[0])) / den; return [a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])]; }
+  var nl = X(u0, u3, [B[0], B[1]], [B[2], B[3]]), nr = X(u1, u2, [B[0], B[1]], [B[2], B[3]]); if (!nl || !nr) return;
+  var hL = Math.hypot(u3[0] - u0[0], u3[1] - u0[1]), hR = Math.hypot(u2[0] - u1[0], u2[1] - u1[1]);
+  if (Math.abs(Math.hypot(nl[0] - u3[0], nl[1] - u3[1])) > hL * .35 || Math.abs(Math.hypot(nr[0] - u2[0], nr[1] - u2[1])) > hR * .35) return; /* troppo lontano: non è il bordo giusto */
+  q[3] = lensD(nl[0], nl[1]); q[2] = lensD(nr[0], nr[1]); q.snap = true; BRK.snap = [q[3].map(Math.round), q[2].map(Math.round)];
+}
+
 function detectSheet(detW) {
+  /* v11.2: prima gli angoli neri a L (prototipo con base bianca); se non ci sono, la carta che si stacca dallo sfondo */
+  var bk = null; if (BRK.on && S.mode == 'sheet' && !S.full) try { bk = brkDetect(); } catch (e) { bk = null; }
+  if (bk && bk.strip) { stripCands = [bk.strip]; stripFound = bk.strip; stripPlane = null; return bk.sheet; }
+  var r = detectSheetPaper(detW);
+  if (bk && bk.sheet) { stripFound = pickStrip(stripCands, sheetCorners || bk.sheet); return bk.sheet; }
+  return r;
+}
+function detectSheetPaper(detW) {
   var sc = Math.min(1, (detW || DET_W) / frame.width), w = Math.round(frame.width * sc), h = Math.round(frame.height * sc);
   small.width = w; small.height = h; sctx.drawImage(frame, 0, 0, w, h);
   var d = sctx.getImageData(0, 0, w, h).data, n = w * h, lum = new Uint8Array(n), hist = new Array(256).fill(0), i;
@@ -1947,7 +2169,7 @@ function fitLine(P) {
 /* punti di bordo trovati sui due lati lunghi */
 function longPts(sides) { var L0 = (sides || []).map(function (P) { return P && P.length > 1 ? Math.hypot(P[P.length - 1][0] - P[0][0], P[P.length - 1][1] - P[0][1]) : 0; }), mx = Math.max.apply(null, L0.concat([1])), n = 0;
   (sides || []).forEach(function (P, i) { if (L0[i] > mx * .55) n += P.length; }); return n; }
-function refineQuad(c, tag) { /* due passate: la seconda parte da bordi già quasi giusti */
+function refineQuad(c, tag) { if (c && c.brk) return c; /* v11.2: angoli neri: già precisi */ /* due passate: la seconda parte da bordi già quasi giusti */
   var a = refineQuad1(c);
   /* v10: se la curvatura che ho è troppo lontana dal vero, la ricerca lungo il bordo curvo previsto non trova il bordo vero
      (al centro della matrice il bordo può stare 50 px più in là). Allora provo qualche curvatura tipica e tengo quella
@@ -2088,13 +2310,14 @@ function autoOrient() {
 }
 function orient(c) { return rot180 ? [c[2], c[3], c[0], c[1]] : c; }
 function setSheetH(c) {
+  if (c && c.brk && BRK.mask && img) brkMaskImg(img);
   var S0 = L.sheet; sheetCorners = c;
   H = (S.full && S.mode == 'sheet' ? homography : homoI)([[S0.x, S0.y], [S0.x + S0.w, S0.y], [S0.x + S0.w, S0.y + S0.h], [S0.x, S0.y + S0.h]], orient(c)); /* v10: foto = A4 intero, niente lente */
   mkSeen = performance.now();
 }
 function findSheetOnly() { sheetLock = false; sheetCand = null; sheetCandN = 0; H = null; sheetCorners = null; lastDetect = 0; committed.forEach(function (c, i) { committed[i] = []; }); }
 function findStripOnly() { strip = null; MX = null; stripCand = null; stripCandN = 0; lastStripTry = 0; for (var i = 0; i < ND; i++) grid[i].fill(false); }
-function findSheet() { fullSig = ''; rotManual = false; orientSig = ''; sheetLock = false; sheetCand = null; sheetCandN = 0; H = null; sheetCorners = null; strip = null; stripCand = null; stripCandN = 0; if (!S.patOverride) for (var i = 0; i < ND; i++) grid[i].fill(false); }
+function findSheet() { BRK.mask = null; fullSig = ''; rotManual = false; orientSig = ''; sheetLock = false; sheetCand = null; sheetCandN = 0; H = null; sheetCorners = null; strip = null; stripCand = null; stripCandN = 0; if (!S.patOverride) for (var i = 0; i < ND; i++) grid[i].fill(false); }
 
 /* ---------------- matrice a simboli (striscia 4 x 16 con intestazione) ---------------- */
 /* La striscia viene raddrizzata in un'immagine SU x SV (lato lungo = tempo).
@@ -2225,6 +2448,10 @@ function colShapes(G, g, u0, u1) {
 }
 function nShapes(a) { return a.filter(Boolean).length; }
 function setupStrip(c) {
+  var fromBrk = !!(c && c.brk); /* v11.2: angoli dagli angoli neri a L: sono già giusti, non li sposto con le forme */
+  if (fromBrk && img && !c.snap) try { c = c.map(function (p) { return p.slice(); }); c.brk = true; brkEdgeLens(c, false); } catch (e) {} /* bordo davanti del cartoncino (prima di coprire gli angoli neri) */
+  var snapped = !!(c && c.snap);
+  if (fromBrk && BRK.mask && img) brkMaskImg(img);
   stripBase = null; /* v7: il riferimento del controllo leggero si rifà alla prossima occhiata */
   var src = [[0, 0], [SU, 0], [SU, SV], [0, SV]];
   var Hs = homoI(src, c), G = sampleStrip(Hs);
@@ -2255,7 +2482,7 @@ function setupStrip(c) {
        grigie sono sfocate e si scambierebbero con i contorni tratteggiati) */
     var bigStrip = (Math.hypot(c[1][0] - c[0][0], c[1][1] - c[0][1]) + Math.hypot(c[2][0] - c[3][0], c[2][1] - c[3][1])) / 2 > SU * .8;
     var dvf = bigStrip ? tplDividerFit(Hs) : null; if (dvf) Hs = dvf.H; stripDivInfo = dvf ? dvf.info : null;
-    var fit = tplBlobFit(Hs);
+    var fit = fromBrk ? null : tplBlobFit(Hs);
     if (fit) { fit.flip = flip0; Hs = fit.H; G2 = sampleStrip(Hs); mxNormalize(G2); bo = tplBlobOrient(mxInk); flip = false;
       /* con la griglia giusta le forme dicono il verso con più sicurezza: se dicono "capovolta", giro e ricorreggo */
       if (bo.n >= 3 && bo.F > bo.N * 2 + 1) { var Hr = matMul3(Hs, [-1, 0, SU, 0, -1, SV, 0, 0, 1]), fit2 = tplBlobFit(Hr);
@@ -2268,6 +2495,22 @@ function setupStrip(c) {
     if (wf) { Hs = wf.H; G2 = sampleStrip(Hs); mxNormalize(G2); bo = tplBlobOrient(mxInk); }
     var off = tplBlobOffset(bo.blobs, fit ? false : flip);
     var rr = { dx: off.du, dy: off.dv, sy: 1, s: Math.max(sN, sF), ratio: r.ratio, strict: true };
+    /* v11.2 · angoli neri: gli angoli a L stanno un po' fuori dalla carta e la lente sposta le righe di mezzo.
+       Aggancio la griglia ai contorni tratteggiati stampati di tutte le 64 caselle (spostamento + altezza) */
+    if (fromBrk) {
+      /* sposto la finestra letta (non solo la griglia dentro): così le forme che uscivano dal bordo tornano dentro */
+      stripBrkReg = { steps: [], snap: snapped };
+      for (var it2 = 0; it2 < 3; it2++) {
+        G2 = sampleStrip(Hs); mxNormalize(G2);
+        var r2 = tplRegister(mxInk, [false], it2 ? [8, 12] : [14, snapped ? 22 : 40]); /* bordo davanti trovato: meno di mezza riga di gioco, niente salti di una riga intera */ /* in orizzontale gli angoli bastano: una colonna intera di errore no */
+        stripBrkReg.steps.push([r2.dx, r2.dy, r2.sy, +r2.ratio.toFixed(2)]);
+        if (!(r2.ratio > 1.2) || (!r2.dx && !r2.dy && r2.sy == 1)) break;
+        Hs = matMul3(Hs, [1, 0, r2.dx, 0, r2.sy, SV / 2 - SV / 2 * r2.sy + r2.dy, 0, 0, 1]);
+      }
+      G2 = sampleStrip(Hs); mxNormalize(G2); bo = tplBlobOrient(mxInk);
+      c = [[0, 0], [SU, 0], [SU, SV], [0, SV]].map(function (k) { return proj(Hs, k[0], k[1]); });
+      rr = { dx: 0, dy: 0, sy: 1, s: Math.max(sN, sF), ratio: r.ratio, strict: true };
+    }
     MX = null; strip = { c: c, H: Hs, g: tplGrid(rr), header: [], tpl: true, aspect: asp, flipped: !!(flip || (fit && fit.flip)), fit: fit && fit.info, oN: oN, oF: oF, sN: sN, sF: sF, bo: { n: bo.n, N: bo.N, F: bo.F }, off: off, conf: Math.max(sN, sF) / Math.max(.004, Math.min(sN, sF)) };
     tplInit(rr); readStrip();
     toast('Matrice trovata dai bordi · ' + (flip ? 'era capovolta, la giro io' : 'dritta'));
@@ -2544,11 +2787,12 @@ function tplRegInk(ink) {
 }
 function tplRegister(ink0, flips, win, start) {
   var ink = tplRegInk(ink0);
-  var b = { s: -1 }, s0 = start || { dx: 0, dy: 0, sy: 1 }, W = win || 16, sys = win && win < 8 ? [s0.sy] : [.94, .97, 1, 1.03, 1.06];
+  var Wy = win && win.length ? win[1] : win; win = win && win.length ? win[0] : win; /* v11.2: finestra diversa in orizzontale e in verticale */
+  var b = { s: -1 }, s0 = start || { dx: 0, dy: 0, sy: 1 }, W = win || 16, WY = Wy || W, sys = win && win < 8 ? [s0.sy] : [.94, .97, 1, 1.03, 1.06];
   flips.forEach(function (fl) {
     var full = tplFilled(ink0, s0.dx, s0.dy, s0.sy, fl);
     sys.forEach(function (sy) {
-      for (var dx = s0.dx - W; dx <= s0.dx + W; dx += 2) for (var dy = s0.dy - W; dy <= s0.dy + W; dy += 2) {
+      for (var dx = s0.dx - W; dx <= s0.dx + W; dx += 2) for (var dy = s0.dy - WY; dy <= s0.dy + WY; dy += 2) {
         var sc = tplScore(ink, dx, dy, sy, fl, false, full); if (sc > b.s) b = { s: sc, dx: dx, dy: dy, sy: sy, flip: fl, full: full };
       }
     });
@@ -2614,6 +2858,14 @@ function tplCells(ink, blocked) {
       var ct = tplContrast(ink, (g.us[k] + g.us[k + 1]) / 2, (g.vs[j] + g.vs[j + 1]) / 2, j, edge);
       cdbg.push(ct);
       var okC = ct.inn >= .6 && ct.inn - ct.out > .22;
+      /* v11.2: forma appoggiata un po' fuori centro (bambini, magneti, lente): se c'è abbastanza nero ma il contrasto non basta,
+         riprovo spostando la forma di 1/8 di casella. Solo per queste caselle dubbie: resta leggero */
+      if (!okC && mm2 >= needK) {
+        var pu = (g.us[k + 1] - g.us[k]) / 8, pv = (g.vs[j + 1] - g.vs[j]) / 8;
+        for (var oy = -1; oy <= 1 && !okC; oy++) for (var ox = -1; ox <= 1 && !okC; ox++) { if (!ox && !oy) continue;
+          var c2 = tplContrast(ink, (g.us[k] + g.us[k + 1]) / 2 + ox * pu, (g.vs[j] + g.vs[j + 1]) / 2 + oy * pv, j, edge);
+          if (c2.inn >= .65 && c2.out < .15 && c2.inn - c2.out > .3) { okC = true; ct = c2; } } /* più severo: niente ombre ai bordi */
+      }
       fills[j][k] = Math.min(1, mm2 / (needK / .45)) * (okC ? 1 : .5); raw[j][k] = mm2 >= needK && okC;
     }
   }
@@ -6056,7 +6308,7 @@ var WS = (function () {
   return api;
 })();
 
-window.LETTORE = { S: S, get warpInfo() { return stripWarpInfo; }, get cdbg() { return cdbg; }, get reg() { return MX && MX.reg; }, get divInfo() { return stripDivInfo; }, get fitInfo() { return strip && { fit: strip.fit, off: strip.off, conf: strip.conf }; }, dbgStrip: function () { if (!strip) return null; var G = sampleStrip(strip.H), cv = document.createElement('canvas'); cv.width = SU; cv.height = SV; var x = cv.getContext('2d'), o = x.createImageData(SU, SV); for (var i = 0; i < SU * SV; i++) { o.data[4 * i] = o.data[4 * i + 1] = o.data[4 * i + 2] = G[i]; o.data[4 * i + 3] = 255; } x.putImageData(o, 0, 0); return cv.toDataURL(); }, get lastShapes() { return lastShapes; }, useImage: function (im) { useImage(im); }, get LENS() { return LENS; }, get sheetCorners() { return sheetCorners; }, get strip() { return strip; }, get MX() { return MX; }, get readMs() { return readMs; }, lensU: lensU, lensD: lensD, proj: function (Hm, x, y) { return proj(Hm, x, y); }, get img() { return img; }, findSheet: function () { findSheet(); }, get hands() { return handN; }, dbgDetect: function () { detectSheet(); return lastShapes; }, get warm() { return warmInfo; }, get wb() { return wbSheet; }, committed: committed, get fine() { return { cls: fineCls, clean: cleanFine(fineCls), tracks: tracks, FC: FC, ROWS: ROWS }; }, grid: grid, get H() { return H; }, get markers() { return mkCount; }, get L() { return L; }, get rails() { return railRead; }, get strip() { return strip; }, get MX() { return MX; }, setFrame: function (im) { stillImage = im; }, get still() { return stillImage; }, proj: function (x, y) { return H && proj(H, x, y); }, get pads() { return padState; }, get ctlRef() { return ctlRef; }, get ctl() { return { pose: ctlPose, seen: ctlSeen, stable: ctlStable, size: ctlSize, blobs: ctlBlobs, moveN: ctlMoveN, pos: CTL_KEYS.map(function (k) { var p = padPos(k); return [k, +p.x.toFixed(1), +p.y.toFixed(1), +(p.size || 2 * p.r).toFixed(1)]; }) }; }, _dbg: function (f) { return f({ get stripCands() { return stripCands; }, planeSize: planeSize, toPlane: toPlane, get sheetCorners() { return sheetCorners; }, refineQuad1: refineQuad1, get refineDbg() { return refineDbg; }, lastShapes: lastShapes, detectSheet: detectSheet, tplScore: tplScore, tplRegister: tplRegister, mxNormalize: mxNormalize, lastTplTry: lastTplTry, sampleStrip: sampleStrip, strip: strip, MX: MX, ink: mxInk, mask: mxMask, SU: SU, SV: SV, midiOf: midiOf, contMidi: contMidi }); }, loadDemo: loadDemo, setHand: setHand, allGlides: allGlides, hideStart: hideStart, get pads() { return padState; }, knobs: lastKnobAngles, INK: INK, MIDI: MIDI, SEQ: SEQ, WS: WS, get sheetHand() { return sheetHand; }, audio: { get AC() { return AC; }, fix: audioFix, get lookahead() { return LOOKAHEAD; }, levels: function () { return probeA ? { bus: rms(probeA), out: rms(probeB) } : null; }, get nextCol() { return nextCol; }, rebuild: rebuildAudio } };
+window.LETTORE = { S: S, BRK: BRK, get brkReg() { return stripBrkReg; }, get warpInfo() { return stripWarpInfo; }, get cdbg() { return cdbg; }, get reg() { return MX && MX.reg; }, get divInfo() { return stripDivInfo; }, get fitInfo() { return strip && { fit: strip.fit, off: strip.off, conf: strip.conf }; }, dbgStrip: function () { if (!strip) return null; var G = sampleStrip(strip.H), cv = document.createElement('canvas'); cv.width = SU; cv.height = SV; var x = cv.getContext('2d'), o = x.createImageData(SU, SV); for (var i = 0; i < SU * SV; i++) { o.data[4 * i] = o.data[4 * i + 1] = o.data[4 * i + 2] = G[i]; o.data[4 * i + 3] = 255; } x.putImageData(o, 0, 0); return cv.toDataURL(); }, get lastShapes() { return lastShapes; }, useImage: function (im) { useImage(im); }, get LENS() { return LENS; }, get sheetCorners() { return sheetCorners; }, get strip() { return strip; }, get MX() { return MX; }, get readMs() { return readMs; }, lensU: lensU, lensD: lensD, proj: function (Hm, x, y) { return proj(Hm, x, y); }, get img() { return img; }, findSheet: function () { findSheet(); }, get hands() { return handN; }, dbgDetect: function () { detectSheet(); return lastShapes; }, get warm() { return warmInfo; }, get wb() { return wbSheet; }, committed: committed, get fine() { return { cls: fineCls, clean: cleanFine(fineCls), tracks: tracks, FC: FC, ROWS: ROWS }; }, grid: grid, get H() { return H; }, get markers() { return mkCount; }, get L() { return L; }, get rails() { return railRead; }, get strip() { return strip; }, get MX() { return MX; }, setFrame: function (im) { stillImage = im; }, get still() { return stillImage; }, proj: function (x, y) { return H && proj(H, x, y); }, get pads() { return padState; }, get ctlRef() { return ctlRef; }, get ctl() { return { pose: ctlPose, seen: ctlSeen, stable: ctlStable, size: ctlSize, blobs: ctlBlobs, moveN: ctlMoveN, pos: CTL_KEYS.map(function (k) { var p = padPos(k); return [k, +p.x.toFixed(1), +p.y.toFixed(1), +(p.size || 2 * p.r).toFixed(1)]; }) }; }, _dbg: function (f) { return f({ get stripCands() { return stripCands; }, planeSize: planeSize, toPlane: toPlane, get sheetCorners() { return sheetCorners; }, refineQuad1: refineQuad1, get refineDbg() { return refineDbg; }, lastShapes: lastShapes, detectSheet: detectSheet, tplScore: tplScore, tplRegister: tplRegister, mxNormalize: mxNormalize, lastTplTry: lastTplTry, sampleStrip: sampleStrip, strip: strip, MX: MX, ink: mxInk, mask: mxMask, SU: SU, SV: SV, midiOf: midiOf, contMidi: contMidi }); }, loadDemo: loadDemo, setHand: setHand, allGlides: allGlides, hideStart: hideStart, get pads() { return padState; }, knobs: lastKnobAngles, INK: INK, MIDI: MIDI, SEQ: SEQ, WS: WS, get sheetHand() { return sheetHand; }, audio: { get AC() { return AC; }, fix: audioFix, get lookahead() { return LOOKAHEAD; }, levels: function () { return probeA ? { bus: rms(probeA), out: rms(probeB) } : null; }, get nextCol() { return nextCol; }, rebuild: rebuildAudio } };
 })();
 </script>
 <div id="cfm" hidden role="alertdialog" aria-modal="true" aria-labelledby="cfmT" aria-describedby="cfmP">
