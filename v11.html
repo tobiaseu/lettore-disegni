@@ -2950,11 +2950,25 @@ function stripPt(u, v) { return proj(strip.H, u, v); }
 var readTimes = [], lastDetect = 0, readMs = 0, fullSig = '';
 /* v9.1 · aggancio più rapido: il foglio si cerca ogni 120 ms (prima 300) e basta vederlo 2 volte fermo (prima 3) */
 var SHEET_TRY_MS = 120, SHEET_CONFIRM = 2;
-var stripPending = false;
+var stripPending = false, lastLiveReg = 0;
+/* v11.2 · matrice cambiata o spostata dentro i suoi angoli: ogni mezzo secondo riaggancio il modello stampato con una piccola
+   ricerca (spostamento + altezza). Così un cartoncino nuovo, infilato qualche mm più in là, si legge subito giusto */
+function stripLiveReg() {
+  if (!strip || !strip.tpl || !MX || !MX.tpl || MX.hand || S.freeze || (strip.H && strip.H.wu)) return;
+  var r = tplRegister(mxInk, [false], [6, 10]); if (!r || (!r.dx && !r.dy && r.sy == 1)) return;
+  var regI = tplRegInk(mxInk), s0 = tplScore(regI, 0, 0, 1, false, false, tplFilled(mxInk, 0, 0, 1, false));
+  if (!(r.s > s0 * 1.08)) return; /* meglio solo se davvero meglio: niente tremolio */
+  var off = strip.live || (strip.live = { dx: 0, dy: 0 });
+  if (Math.abs(off.dx + r.dx) > SU / 16 * .7 || Math.abs(off.dy + r.dy) > SV / 4 * .7) return; /* mai più di 2/3 di casella dall'aggancio */
+  off.dx += r.dx; off.dy += r.dy;
+  strip.H = matMul3(strip.H, [1, 0, r.dx, 0, r.sy, SV / 2 - SV / 2 * r.sy + r.dy, 0, 0, 1]);
+  strip.c = [[0, 0], [SU, 0], [SU, SV], [0, SV]].map(function (k) { return proj(strip.H, k[0], k[1]); });
+  readStrip();
+}
 function readLoop() {
   var t0 = performance.now();
   if (stripPending) { /* v7: la matrice si legge in un giro a parte sulla stessa immagine: due lavori corti invece di uno lungo, la musica passa in mezzo */
-    stripPending = false; if (strip && img) { lastStripRead = t0; readStrip(); }
+    stripPending = false; if (strip && img) { lastStripRead = t0; readStrip(); if (t0 - lastLiveReg > 500) { lastLiveReg = t0; stripLiveReg(); } }
     setTimeout(readLoop, Math.max(50, Math.min(200, readMs * 1.4))); return;
   }
   if (grab()) {
@@ -3017,7 +3031,7 @@ function readLoop() {
       autoOrient();
       if (H) readSheet();
       if (strip && source == 'image') readStrip();
-      else if (strip && t0 - lastStripRead > 100) stripPending = true; /* v9.1: matrice ~10 volte al secondo (prima 5), nel giro subito dopo */
+      else if (strip && t0 - lastStripRead > 50) stripPending = true; /* v11.2: matrice ~20 volte al secondo (cambio del cartoncino subito letto) */
       /* v6: pulsantiera non letta */ /* striscia comandi sotto il foglio: la trovo con lo stesso piano dell'A4 */
     } else {
       if (!H || t0 - lastDetect > (source == 'image' ? 2000 : 350)) { detect(); lastDetect = t0; }
