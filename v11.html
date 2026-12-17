@@ -531,7 +531,7 @@ body.fsOn{overflow:hidden}
 <div class="colL">
   <section class="panel term" aria-labelledby="hTerm">
     <div class="ptitle"><h2 id="hTerm">Computer vision</h2><span class="sub" id="srcInfo" hidden>nessuna sorgente</span><button class="tbtn" id="bTbar" aria-expanded="false" title="Mostra o nascondi i pulsanti della visione" style="margin-left:auto">Opzioni ▾</button></div>
-    <div class="backrow"><button type="button" id="bBackMode" hidden title="Torna alla scelta: preset, foto o camera live"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12H5M11.5 5.5 5 12l6.5 6.5"/></svg>Indietro</button></div>
+    <div class="backrow"><button type="button" id="bPhotoCorners" class="tbtn" hidden title="Clicca tu i 4 angoli del foglio A4 sulla foto (tasto J)" style="order:2;margin-left:8px">⌜⌟ Angoli del foglio</button><button type="button" id="bBackMode" hidden title="Torna alla scelta: preset, foto o camera live"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12H5M11.5 5.5 5 12l6.5 6.5"/></svg>Indietro</button></div>
     <div class="tbar" id="tbar" hidden>
       <button class="tbtn" id="bCamRot" title="Capovolge l'immagine della fotocamera (tasto G)" aria-pressed="false">Capovolgi camera</button>
       <select id="selMode" class="tsel" aria-label="Cosa deve cercare la camera">
@@ -2341,7 +2341,10 @@ function manNames() {
   return kid;
 }
 /* matrice e foglio A4 separati: ognuno con i suoi 4 clic, salvato a parte */
-function manStart(kind) { manualPts = []; MAN.kind = kind; toast('Clicca i 4 angoli ' + (kind == 'strip' ? 'della MATRICE' : 'del FOGLIO A4') + ' · Esc annulla, ⌫ toglie l\'ultimo'); logEvent('angoli a mano ' + (kind == 'strip' ? 'matrice' : 'A4') + ': inizio'); }
+function manStart(kind) {
+  /* foto caricata = "foto è il foglio intero": per segnare gli angoli passo a "foglio A4 + matrice" (la foto resta) */
+  if (S.full && S.mode == 'sheet' && setSrcMode) setSrcMode(false);
+  manualPts = []; MAN.kind = kind; toast('Clicca i 4 angoli ' + (kind == 'strip' ? 'della MATRICE' : 'del FOGLIO A4') + ' · Esc annulla, ⌫ toglie l\'ultimo'); logEvent('angoli a mano ' + (kind == 'strip' ? 'matrice' : 'A4') + ': inizio'); }
 function manSnap(P) {
   /* se vicino al clic c'è un angolo nero riconosciuto prendo il suo vertice (preciso al pixel) e copro tutta la sua L con il
      magnete; se no copro un quadrato spostato verso fuori (l'angolo nero sta fuori dalla carta) */
@@ -3092,6 +3095,7 @@ function readLoop() {
   setTimeout(readLoop, stripPending ? 8 : source == 'image' ? 250 : hunting ? 15 : Math.max(50, Math.min(200, readMs * 1.4)));
 }
 function updateChips() {
+  var bpc = $('bPhotoCorners'); if (bpc) { var hp = source != 'image'; if (bpc.hidden != hp) bpc.hidden = hp; }
   if (S.mode == 'sheet') {
     var cs = $('chipMk'); cs.className = 'chip ' + (H && (strip || S.full) ? 'ok' : H || strip ? 'warn' : 'bad');
     if (S.full) { cs.lastChild.textContent = H ? 'foto = A4 intero ✓' : 'carica una foto'; } else
@@ -4692,10 +4696,11 @@ function demoPick(photo) {
     $('dpNone').onclick = function () { if (dpPhoto) return dpApplyPhoto(-1); $('demoPick').hidden = true; preNew(-1); };
     $('dpBack').onclick = function () { $('dpStep2').hidden = true; $('dpStep1').hidden = false; };
     $('dpClose').onclick = function () { $('demoPick').hidden = true; };
+    $('dpCorners').onclick = function () { $('demoPick').hidden = true; dpPhoto = false; manStart('sheet'); };
     $('demoPick').onclick = function (e) { if (e.target == this) this.hidden = true; };
   }
   dpFill();
-  $('dpStep1').hidden = dpPhoto; $('dpStep2').hidden = !dpPhoto; $('dpBack').hidden = dpPhoto;
+  $('dpStep1').hidden = dpPhoto; $('dpStep2').hidden = !dpPhoto; $('dpBack').hidden = dpPhoto; $('dpCorners').hidden = !dpPhoto;
   $('dpTitle2').textContent = dpPhoto ? 'Scegli la matrice per la foto' : 'Nuovo foglio bianco';
   $('dpHint2').textContent = dpPhoto ? 'Il ritmo da suonare insieme al disegno della foto (poi lo puoi cambiare nella matrice)' : 'Scegli il beat di partenza (poi puoi cambiarlo nella matrice)';
   $('demoPick').hidden = false;
@@ -4845,7 +4850,7 @@ function buildUI() {
   $('bFind').onclick = function () { manualPts = null; manClear(); findSheet(); logEvent('cerco di nuovo foglio A4 e matrice'); };
   $('bFindSheet').onclick = function () { manualPts = null; manClear('sheet'); findSheetOnly(); logEvent('cerco di nuovo solo il foglio A4'); };
   $('bFindStrip').onclick = function () { S.patOverride = false; manClear('strip'); findStripOnly(); logEvent('cerco di nuovo solo la matrice'); };
-  $('bCorners').onclick = function () { manStart('strip'); }; $('bCornersA4').onclick = function () { manStart('sheet'); }; $('bFsCorners').onclick = function (e) { e.stopPropagation(); manStart('strip'); }; $('bFsCornersA4').onclick = function (e) { e.stopPropagation(); manStart('sheet'); };
+  $('bCorners').onclick = function () { manStart('strip'); }; $('bPhotoCorners').onclick = function () { manStart('sheet'); }; $('bCornersA4').onclick = function () { manStart('sheet'); }; $('bFsCorners').onclick = function (e) { e.stopPropagation(); manStart('strip'); }; $('bFsCornersA4').onclick = function (e) { e.stopPropagation(); manStart('sheet'); };
   $('bRot').onclick = function () { rotManual = true; rot180 = !rot180; if (sheetCorners) setSheetH(sheetCorners); };
   var ctlPick = null, CTL_KEYS = ['play', 'restart', 'speed'], CTL_NAMES = ['START · STOP', 'RESTART', 'SPEED (centro del disco)'];
   $('bCtl').onclick = function () {
@@ -6470,7 +6475,7 @@ window.LETTORE = { S: S, BRK: BRK, MAN: MAN, get manualPts() { return manualPts;
       <h3 id="dpTitle2">Nuovo foglio bianco</h3>
       <h4 id="dpHint2">Scegli il beat di partenza (poi puoi cambiarlo nella matrice)</h4>
       <div class="dpgrid dpb" id="dpBeats"></div>
-      <div class="dpgo"><button class="dpback" id="dpBack">← Indietro</button><button class="dpback" id="dpNone">Senza percussioni</button></div>
+      <div class="dpgo"><button class="dpback" id="dpBack">← Indietro</button><button class="dpback" id="dpNone">Senza percussioni</button><button class="dpback" id="dpCorners" hidden title="La foto ha il prototipo intero: clicca tu i 4 angoli del foglio A4, la matrice viene letta dalla foto">⌜⌟ Segna gli angoli del foglio A4</button></div>
     </div>
   </div>
 </div>
