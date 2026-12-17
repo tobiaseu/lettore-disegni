@@ -957,7 +957,13 @@ function proj(H, x, y) {
 var LENS = { k: 0, auto: true, cx: 0, cy: 0, s: 1, W: 0, Hh: 0, ver: 1, sides: {}, fit: null, busy: false };
 var LENS_KEY = 'lettore-v10-lente', LENS_MIN = -0.6, LENS_MAX = 0.1, LENS_FAR = 0.1;
 try { var lsv = JSON.parse(localStorage.getItem(LENS_KEY) || 'null'); if (lsv) { LENS.auto = lsv.auto !== false; LENS.learned = lsv.n || 0; if (isFinite(lsv.k)) LENS.k = Math.max(LENS_MIN, Math.min(LENS_MAX, lsv.k)); } else LENS.k = -0.3; /* prima volta: valore tipico di un 120° visto da vicino, poi si aggiusta */ } catch (e) {}
-function lensSave() { try { localStorage.setItem(LENS_KEY, JSON.stringify({ k: +LENS.k.toFixed(4), auto: LENS.auto, n: LENS.learned || 0 })); } catch (e) {} }
+function lensSave() { var c = LENS.cam || LENS; try { localStorage.setItem(LENS_KEY, JSON.stringify({ k: +c.k.toFixed(4), auto: c.auto, n: LENS.learned || 0 })); } catch (e) {} }
+/* foto caricata: niente correzione grandangolo (la foto non viene dalla camera grandangolare). Tengo da parte i valori
+   della camera e li rimetto quando la camera si riaccende */
+function lensPhoto(on) {
+  if (on && !LENS.cam) { LENS.cam = { k: LENS.k, auto: LENS.auto }; LENS.k = 0; LENS.auto = false; LENS.ver++; logEvent('foto: grandangolo spento'); }
+  else if (!on && LENS.cam) { LENS.k = LENS.cam.k; LENS.auto = LENS.cam.auto; LENS.cam = null; LENS.ver++; }
+}
 function lensFrame(W, Hh) { if (LENS.W == W && LENS.Hh == Hh) return; LENS.W = W; LENS.Hh = Hh; LENS.cx = W / 2; LENS.cy = Hh / 2; LENS.s = 2 / Math.hypot(W, Hh); LENS.ver++; }
 /* immagine vera -> immagine dritta (formula diretta) */
 function lensU(x, y) {
@@ -1099,7 +1105,7 @@ function startCamera(deviceId) {
     if (e && (e.name == 'OverconstrainedError' || e.name == 'ConstraintNotSatisfiedError' || e.name == 'TypeError')) return open(deviceId ? { deviceId: deviceId } : { facingMode: 'environment' }).catch(function () { return open(true); });
     throw e;
   }).then(function (st) {
-    stream = st; video.srcObject = st; source = 'cam'; warmGain = null; wbPrevOk = false; H = null; findSheet(); lastDetect = 0; lastStripTry = 0; srcLabel = ''; logEvent('camera accesa');
+    stream = st; video.srcObject = st; source = 'cam'; lensPhoto(false); warmGain = null; wbPrevOk = false; H = null; findSheet(); lastDetect = 0; lastStripTry = 0; srcLabel = ''; logEvent('camera accesa');
     var tr = st.getVideoTracks()[0];
     if (tr) tr.addEventListener('ended', function () { if (stream !== st) return; logEvent('camera staccata'); camLost(); });
     return force169(tr).then(function () { return video.play().catch(function () {}); }).then(function () { camWatch(st); listCameras(); checkTorch(); camFmtHint(); });
@@ -1189,7 +1195,7 @@ function setZoom(v) {
   $('vZoom').textContent = (+v).toFixed(1) + '×';
   tr.applyConstraints({ advanced: [{ zoom: +v }] }).catch(function () { toast('Zoom non disponibile'); });
 }
-function useImage(im) { warmGain = null; wbPrevOk = false; stopStream(); stillImage = im; source = 'image'; H = null; findSheet(); lastDetect = 0; }
+function useImage(im) { warmGain = null; wbPrevOk = false; stopStream(); stillImage = im; source = 'image'; lensPhoto(true); H = null; findSheet(); lastDetect = 0; }
 function loadPhoto(file, cb) {
   setSrcMode(true);
   var url = URL.createObjectURL(file), im = new Image();
@@ -5615,7 +5621,7 @@ var INK = (function () {
   function useRemoteCam(st, call) {
     if (camCall && camCall !== call) { try { camCall.close(); } catch (e) {} }
     setSrcMode(false); camCall = call; stopStream(); stream = st; video.srcObject = st; video.muted = true;
-    source = 'cam'; H = null; findSheet(); manualPts = null; lastDetect = 0; srcLabel = 'camera del telefono (Inkody)'; api.camFrom = 'phone';
+    source = 'cam'; lensPhoto(false); H = null; findSheet(); manualPts = null; lastDetect = 0; srcLabel = 'camera del telefono (Inkody)'; api.camFrom = 'phone';
     var p = video.play(); if (p && p.catch) p.catch(function () {});
     hideStart(); $('camHelp').hidden = true; logEvent('Inkody: uso la camera del telefono'); toast('Camera del telefono collegata');
     if (api.goPending) { api.goPending = false; setTimeout(function () { if (!S.playing) startPlay(); }, 900); }
