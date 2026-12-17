@@ -5042,7 +5042,10 @@ logEvent('pronto · base ' + L.board.w + '×' + L.board.h + ' mm · ' + (S.hand 
 function classifyQ(q) {
   var h = q[0], s = q[1], v = q[2], sens = S.sens;
   /* un segno scuro (nero sottile) ha ai bordi sbavature di colore della camera/JPEG (giallastre, bluastre): più è scuro, più colore chiedo per chiamarlo pennarello */
-  if (s > (satTh != null ? satTh : 0.24 - sens * 0.08) + (v < .6 ? (.6 - v) * .4 : 0) && v > 0.16) { /* 0,24: i pennarelli chiari (verde acqua, azzurro) sotto luce calda restano poco saturi */
+  /* v11 (17 Dic): il nero sulla carta grigio-azzurra (foto, luce fredda) dopo il bilanciamento resta un po' blu-viola: con poca luce
+     la saturazione da sola esplode. Per i segni scuri chiedo anche colore "vero" (saturazione × luminosità) */
+  var chroma = S.read == 'tratto' ? s * Math.min(1, v) : 1, CH = .14 - sens * .03; /* solo Tratto (richiesta Tobia): Note e Sonograf restano come prima */
+  if (s > (satTh != null ? satTh : 0.24 - sens * 0.08) + (v < .6 ? (.6 - v) * .4 : 0) && v > 0.16 && (v >= .6 || chroma > CH)) { /* 0,24: i pennarelli chiari (verde acqua, azzurro) sotto luce calda restano poco saturi */
     if (h < 22 || h >= 300) return IDX.guitar;
     if (h < 40) return h < 31 ? IDX.guitar : IDX.violin;
     if (h < 78) return IDX.violin;
@@ -5052,7 +5055,7 @@ function classifyQ(q) {
   }
   var bt = bassTh != null ? bassTh : 0.40 + sens * 0.1;
   /* pennarello blu scuro o rosso scuro, piccolo e sfocato: scuro ma con un po' di colore. Il nero (carta bilanciata sul bianco) resta neutro. */
-  if (v < bt && s > 0.15 && v > 0.12) { if (h >= 200 && h < 268) return IDX.piano; if (h < 18 || h >= 330) return IDX.guitar; }
+  if (v < bt && s > 0.15 && v > 0.12 && chroma > CH) { if (h >= 200 && h < 268) return IDX.piano; if (h < 18 || h >= 330) return IDX.guitar; }
   if (v < bt) return IDX.bass;
   return -1;
 }
@@ -5375,6 +5378,14 @@ function cleanFine(src) {
   for (k = 0; k < n; k++) cl[k] = src[k];
   for (c = 0; c < FC; c++) for (r = 1; r < ROWS - 1; r++) { k = c * ROWS + r; if (cl[k] < 0 && src[k - 1] >= 0 && src[k - 1] == src[k + 1]) cl[k] = src[k - 1]; }
   for (c = 1; c < FC - 1; c++) for (r = 0; r < ROWS; r++) { k = c * ROWS + r; if (cl[k] < 0 && src[k - ROWS] >= 0 && src[k - ROWS] == src[k + ROWS]) cl[k] = src[k - ROWS]; }
+  /* v11 (17 Dic): anche i buchi di 2 celle (pennarello chiaro o a righe che sulla foto si spezza), in verticale, orizzontale e diagonale */
+  var c2 = new Int8Array(cl);
+  for (c = 0; c < FC; c++) for (r = 0; r < ROWS; r++) { k = c * ROWS + r; if (cl[k] >= 0) continue;
+    var best = -1;
+    [[0, 1], [1, 0], [1, 1], [1, -1]].some(function (d) { for (var a = 1; a <= 2; a++) { var ca = c - d[0] * a, ra = r - d[1] * a; if (ca < 0 || ra < 0 || ra >= ROWS) continue; var x = cl[ca * ROWS + ra]; if (x < 0) continue;
+      for (var b = 1; b <= 3 - a; b++) { var cb = c + d[0] * b, rb = r + d[1] * b; if (cb >= FC || rb < 0 || rb >= ROWS) continue; if (cl[cb * ROWS + rb] == x) { best = x; return true; } } return false; } return false; });
+    if (best >= 0) c2[k] = best; }
+  cl = c2;
   var seen = new Uint8Array(n), stack = new Int32Array(n), comp = new Int32Array(n);
   for (k = 0; k < n; k++) {
     if (seen[k] || cl[k] < 0) continue;
@@ -5488,7 +5499,7 @@ function scheduleSono(c, t) { ensureSono(); if (!sonoB) return; var cd = colDur(
 function twRaster() {
   /* v7: il disegno come è sul foglio (celle lette da 1,1 × 1,6 mm), per colore; colonne uguali vicine unite in un solo rettangolo */
   var fc = cleanFine(PLAY.fineCls()), R = L.read, fw = R.w / FC, rh = R.h / ROWS, s = '', open = {}, c, r;
-  function flush(key) { var o = open[key]; s += '<rect x="' + r2(R.x + o.c0 * fw) + '" y="' + r2(R.y + o.r0 * rh) + '" width="' + r2((o.c1 - o.c0 + 1) * fw + .08) + '" height="' + r2((o.r1 - o.r0 + 1) * rh + .08) + '" fill="' + L.instruments[o.i].color + '" opacity="' + (S.muteC[o.i] ? .2 : .88) + '"/>'; delete open[key]; }
+  function flush(key) { var o = open[key]; s += '<rect x="' + r2(R.x + o.c0 * fw) + '" y="' + r2(R.y + o.r0 * rh) + '" width="' + r2((o.c1 - o.c0 + 1) * fw + .35) + '" height="' + r2((o.r1 - o.r0 + 1) * rh + .35) + '" fill="' + L.instruments[o.i].color + '" opacity="' + (S.muteC[o.i] ? .2 : .88) + '"/>'; delete open[key]; }
   for (c = 0; c <= FC; c++) {
     var now = {};
     if (c < FC) for (r = 0; r < ROWS; r++) { var i = fc[c * ROWS + r]; if (i < 0) continue; var r0 = r; while (r + 1 < ROWS && fc[c * ROWS + r + 1] == i) r++; now[i + ':' + r0 + ':' + r] = 1;
@@ -5501,8 +5512,9 @@ function twTracks() {
   var tracks = PLAY.tracks(); /* v7: suono/mostro lo slot della sequenza se è attiva */
   var R = L.read, fw = R.w / FC, s = twRaster();
   function X(c) { return r2(R.x + (c + .5) * fw); } function Y(y) { return r2(R.y + (1 - y) * R.h); } function W(a) { return .5; }
-  /* sopra il disegno, una linea sottile chiara: la "spina" che suona (dove passa la nota) */
-  tracks.forEach(function (tr) {
+  /* sopra il disegno, una linea sottile chiara: la "spina" che suona (dove passa la nota).
+     v11 (17 Dic): solo con Debug acceso, così il disegno sul device resta come sul foglio (le righe bianche lo tagliavano a strisce) */
+  if (S.debug) tracks.forEach(function (tr) {
     var col = '#fff', op = S.muteC[tr.i] ? .2 : .75, P = tr.pts;
     if (P.length == 1) { s += '<circle cx="' + X(P[0][0]) + '" cy="' + Y(P[0][1]) + '" r="' + r2(W(P[0][2]) / 2 + .4) + '" fill="' + col + '" opacity="' + op + '"/>'; return; }
     var k = 1;
