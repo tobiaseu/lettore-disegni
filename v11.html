@@ -614,7 +614,7 @@ body.fsOn{overflow:hidden}
       </div>
       <div class="card" id="saveCard">
         <h3>Salva il disegno</h3>
-        <p class="muted" style="margin:0 0 8px;font-size:12px">Un clic: “foto virtuale” di quello che suona, poi MP3 + MP4 (matrice sopra, foglio sotto, 4 giri) nell'archivio. Puoi salvare subito il bambino dopo.</p>
+        <p class="muted" style="margin:0 0 8px;font-size:12px">Un clic: “foto virtuale” di quello che suona, poi MP3 + MP4 (solo il disegno del foglio A4, senza matrice, 4 giri) nell'archivio. Puoi salvare subito il bambino dopo.</p>
         <div class="group" style="gap:6px;flex-wrap:wrap"><button class="btn bSave">● SALVA <span class="saveN"></span></button><span class="muted" id="saveState"></span></div>
         <div class="group" style="gap:6px;flex-wrap:wrap;margin-top:8px"><button class="btn" id="bSaveZip">Scarica tutto (.zip)</button><button class="btn" id="bSaveDir">Cartella sul computer…</button></div>
         <p class="muted" id="saveDirInfo" style="margin:6px 0 0;font-size:12px"></p>
@@ -3768,7 +3768,7 @@ function saveMp3(buf) {
     }, function () { rej(new Error('encoder MP3 non caricato')); });
   });
 }
-/* ---- 3 · immagine virtuale: matrice sopra, foglio A4 sotto, niente altro ---- */
+/* ---- 3 · immagine virtuale: solo il foglio A4 (dal 17 Dic niente matrice) ---- */
 function svgCrop(svg, x, y, w, h, pxW) {
   return new Promise(function (res, rej) {
     var pxH = Math.round(pxW * h / w), s = svg.replace(/viewBox="[^"]*"/, 'viewBox="' + x + ' ' + y + ' ' + w + ' ' + h + '"').replace(/<svg([^>]*?)\swidth="[^"]*"/, '<svg$1').replace(/<svg([^>]*?)\sheight="[^"]*"/, '<svg$1').replace('<svg', '<svg width="' + pxW + '" height="' + pxH + '" preserveAspectRatio="none"');
@@ -3777,16 +3777,17 @@ function svgCrop(svg, x, y, w, h, pxW) {
   });
 }
 function saveBase(snap) {
-  var Sh = L.sheet, Mx = L.matrix, R = L.read, pad = 3, x0 = Math.min(Sh.x, Mx.x) - pad, x1 = Math.max(Sh.x + Sh.w, Mx.x + Mx.w) + pad, cw = x1 - x0;
-  var W = SAVE_W, M = 48, inner = W - 2 * M, k = inner / cw, mh = (Mx.h + 2 * pad) * k, sh = (Sh.h + 2 * pad) * k, gap = 36;
-  var Hh = Math.round(M + mh + gap + sh + M); Hh += Hh % 2;
-  var top = Math.round((Hh - (mh + gap + sh)) / 2);
+  /* v11 (17 Dic, Tobia): solo il foglio A4, la matrice non c'è più nell'immagine */
+  var Sh = L.sheet, R = L.read, pad = 3, x0 = Sh.x - pad, cw = Sh.w + 2 * pad;
+  var W = SAVE_W, M = 48, inner = W - 2 * M, k = inner / cw, sh = (Sh.h + 2 * pad) * k;
+  var Hh = Math.round(M + sh + M); Hh += Hh % 2;
+  var top = Math.round((Hh - sh) / 2);
   if (!snap.svg) return Promise.reject(new Error('gemello non disponibile'));
-  return Promise.all([svgCrop(snap.svg, x0, Mx.y - pad, cw, Mx.h + 2 * pad, Math.round(inner)), svgCrop(snap.svg, x0, Sh.y - pad, cw, Sh.h + 2 * pad, Math.round(inner))]).then(function (ims) {
+  return svgCrop(snap.svg, x0, Sh.y - pad, cw, Sh.h + 2 * pad, Math.round(inner)).then(function (im) {
     var cv = document.createElement('canvas'); cv.width = W; cv.height = Hh; var g = cv.getContext('2d');
     g.fillStyle = '#f2efe8'; g.fillRect(0, 0, W, Hh);
-    g.drawImage(ims[0], M, top, inner, mh); g.drawImage(ims[1], M, top + mh + gap, inner, sh);
-    return { cv: cv, W: W, H: Hh, xOf: function (ph) { return M + (R.x + ph * R.w / COLS - x0) * k; }, y0: top - 10, y1: top + mh + gap + sh + 10 };
+    g.drawImage(im, M, top, inner, sh);
+    return { cv: cv, W: W, H: Hh, xOf: function (ph) { return M + (R.x + ph * R.w / COLS - x0) * k; }, y0: top - 10, y1: top + sh + 10 };
   });
 }
 function drawHead(g, base, ph) {
