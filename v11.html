@@ -531,7 +531,7 @@ body.fsOn{overflow:hidden}
 <div class="colL">
   <section class="panel term" aria-labelledby="hTerm">
     <div class="ptitle"><h2 id="hTerm">Computer vision</h2><span class="sub" id="srcInfo" hidden>nessuna sorgente</span><button class="tbtn" id="bTbar" aria-expanded="false" title="Mostra o nascondi i pulsanti della visione" style="margin-left:auto">Opzioni ▾</button></div>
-    <div class="backrow"><button type="button" id="bBackMode" hidden title="Torna alla scelta: preset, foto o camera live"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12H5M11.5 5.5 5 12l6.5 6.5"/></svg>Indietro</button></div>
+    <div class="backrow"><button type="button" id="bPhotoCorners" class="tbtn" hidden title="Clicca tu i 4 angoli del foglio A4 sulla foto (tasto J)" style="order:2;margin-left:8px">⌜⌟ Angoli del foglio</button><button type="button" id="bBackMode" hidden title="Torna alla scelta: preset, foto o camera live"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12H5M11.5 5.5 5 12l6.5 6.5"/></svg>Indietro</button></div>
     <div class="tbar" id="tbar" hidden>
       <button class="tbtn" id="bCamRot" title="Capovolge l'immagine della fotocamera (tasto G)" aria-pressed="false">Capovolgi camera</button>
       <select id="selMode" class="tsel" aria-label="Cosa deve cercare la camera">
@@ -941,6 +941,7 @@ function homography(src, dst) {
 function proj(H, x, y) {
   if (H.wu) x = H.wu(x, y);
 /* v10: correzione a pezzi delle colonne della matrice (tplWarpFit) */
+  if (H.wv) y = H.wv(x, y); /* v11.2: cartoncino della matrice piegato (vedi stripBend) */
   if (H.li && LENS.k) { var q0 = lensU(x, y); x = q0[0]; y = q0[1]; }
   var w = H[6] * x + H[7] * y + H[8], u = (H[0] * x + H[1] * y + H[2]) / w, v = (H[3] * x + H[4] * y + H[5]) / w;
   return H.lo && LENS.k ? lensD(u, v) : [u, v];
@@ -955,8 +956,8 @@ function proj(H, x, y) {
    Così si adatta a camere diverse (110°, 120°, 130°), altezze e inclinazioni diverse senza calibrazione. */
 var LENS = { k: 0, auto: true, cx: 0, cy: 0, s: 1, W: 0, Hh: 0, ver: 1, sides: {}, fit: null, busy: false };
 var LENS_KEY = 'lettore-v10-lente', LENS_MIN = -0.6, LENS_MAX = 0.1, LENS_FAR = 0.1;
-try { var lsv = JSON.parse(localStorage.getItem(LENS_KEY) || 'null'); if (lsv) { LENS.auto = lsv.auto !== false; if (isFinite(lsv.k)) LENS.k = Math.max(LENS_MIN, Math.min(LENS_MAX, lsv.k)); } else LENS.k = -0.3; /* prima volta: valore tipico di un 120° visto da vicino, poi si aggiusta */ } catch (e) {}
-function lensSave() { try { localStorage.setItem(LENS_KEY, JSON.stringify({ k: +LENS.k.toFixed(4), auto: LENS.auto })); } catch (e) {} }
+try { var lsv = JSON.parse(localStorage.getItem(LENS_KEY) || 'null'); if (lsv) { LENS.auto = lsv.auto !== false; LENS.learned = lsv.n || 0; if (isFinite(lsv.k)) LENS.k = Math.max(LENS_MIN, Math.min(LENS_MAX, lsv.k)); } else LENS.k = -0.3; /* prima volta: valore tipico di un 120° visto da vicino, poi si aggiusta */ } catch (e) {}
+function lensSave() { try { localStorage.setItem(LENS_KEY, JSON.stringify({ k: +LENS.k.toFixed(4), auto: LENS.auto, n: LENS.learned || 0 })); } catch (e) {} }
 function lensFrame(W, Hh) { if (LENS.W == W && LENS.Hh == Hh) return; LENS.W = W; LENS.Hh = Hh; LENS.cx = W / 2; LENS.cy = Hh / 2; LENS.s = 2 / Math.hypot(W, Hh); LENS.ver++; }
 /* immagine vera -> immagine dritta (formula diretta) */
 function lensU(x, y) {
@@ -2006,7 +2007,7 @@ function brkEdgeLens(q, learn) {
       for (var j = 0; j < 14; j++) { var aa = hi - (hi - lo) * .618, bb = lo + (hi - lo) * .618; if (lensCost(aa, sides) < lensCost(bb, sides)) hi = bb; else lo = aa; }
       var kN = (lo + hi) / 2; out = { k: +kN.toFixed(3), err: +lensCost(kN, sides).toFixed(2), err0: +lensCost(k0, sides).toFixed(2), pts: bot.length, from: kS, tag: 'bordo davanti matrice' };
       if (BRK.dbgOn) BRK.edgePts = [[], bot];
-      if (kN < -.55 || kN > 0) { out.skip = true; break; } /* fuori dalla zona delle camere vere: non mi fido */
+      if (kN < -.55 || kN > 0) { kN = Math.max(-.55, Math.min(0, kN)); out.k = kN; out.clamp = true; LENS.k = kN; break; } /* fuori dalla zona delle camere vere (o cartoncino piegato): mi fermo al limite, il resto lo corregge stripBend */
       LENS.k = kN;
     }
     LENS.k = k0; return out;
@@ -2014,7 +2015,10 @@ function brkEdgeLens(q, learn) {
   if (LENS.auto && learn) {
     /* parto dal k attuale e da un valore tipico del grandangolo vicino: tengo il più dritto */
     [k0, -.42].forEach(function (kS) { var o = fitFrom(kS); if (o && !o.skip && (!res || res.skip || o.err < res.err)) res = o; else if (!res) res = o; });
-    if (res && !res.skip) LENS.k = res.k;
+    /* lente già imparata (stessa camera): un cartoncino piegato sembra "più grandangolo", quindi dopo la prima volta
+       k si muove al massimo di 0,04 per aggancio. La piega vera la corregge stripBend */
+    if (res && !res.skip && LENS.learned) { var kc = Math.max(k0 - .04, Math.min(k0 + .04, res.k)); if (kc != res.k) res.held = true; res.k = +kc.toFixed(3); }
+    if (res && !res.skip) { LENS.k = res.k; if (!res.clamp) LENS.learned = (LENS.learned || 0) + 1; }
   }
   if (LENS.auto && learn) LENS.fit = res;
   if (!res || res.skip || Math.abs(LENS.k - k0) < .004) LENS.k = k0;
@@ -2029,7 +2033,7 @@ function brkEdgeLens(q, learn) {
   var U = bot.map(lensUP), Lf = fitLine(U);
   var r = U.map(function (p) { return Math.abs((p[0] - Lf.x) * -Lf.dy + (p[1] - Lf.y) * Lf.dx); }), lim = r.slice().sort(function (a, b) { return a - b; })[Math.floor(r.length * .75)];
   U = U.filter(function (p, i) { return r[i] <= lim; }); Lf = fitLine(U);
-  var bad = U.some(function (p) { return Math.abs((p[0] - Lf.x) * -Lf.dy + (p[1] - Lf.y) * Lf.dx) > 6 * sc; }); if (bad) return;
+  var bad = U.some(function (p) { return Math.abs((p[0] - Lf.x) * -Lf.dy + (p[1] - Lf.y) * Lf.dx) > 30 * sc; }); if (bad) return; /* un cartoncino un po' piegato va bene: retta media (la curva la corregge stripBend) */
   var B = [Lf.x, Lf.y, Lf.x + Lf.dx, Lf.y + Lf.dy], u0 = lensUP(q[0]), u1 = lensUP(q[1]), u2 = lensUP(q[2]), u3 = lensUP(q[3]);
   function X(a, b, c, d) { var den = (a[0] - b[0]) * (c[1] - d[1]) - (a[1] - b[1]) * (c[0] - d[0]); if (Math.abs(den) < 1e-9) return null;
     var t = ((a[0] - c[0]) * (c[1] - d[1]) - (a[1] - c[1]) * (c[0] - d[0])) / den; return [a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])]; }
@@ -2337,7 +2341,10 @@ function manNames() {
   return kid;
 }
 /* matrice e foglio A4 separati: ognuno con i suoi 4 clic, salvato a parte */
-function manStart(kind) { manualPts = []; MAN.kind = kind; toast('Clicca i 4 angoli ' + (kind == 'strip' ? 'della MATRICE' : 'del FOGLIO A4') + ' · Esc annulla, ⌫ toglie l\'ultimo'); logEvent('angoli a mano ' + (kind == 'strip' ? 'matrice' : 'A4') + ': inizio'); }
+function manStart(kind) {
+  /* foto caricata = "foto è il foglio intero": per segnare gli angoli passo a "foglio A4 + matrice" (la foto resta) */
+  if (S.full && S.mode == 'sheet' && setSrcMode) setSrcMode(false);
+  manualPts = []; MAN.kind = kind; toast('Clicca i 4 angoli ' + (kind == 'strip' ? 'della MATRICE' : 'del FOGLIO A4') + ' · Esc annulla, ⌫ toglie l\'ultimo'); logEvent('angoli a mano ' + (kind == 'strip' ? 'matrice' : 'A4') + ': inizio'); }
 function manSnap(P) {
   /* se vicino al clic c'è un angolo nero riconosciuto prendo il suo vertice (preciso al pixel) e copro tutta la sua L con il
      magnete; se no copro un quadrato spostato verso fuori (l'angolo nero sta fuori dalla carta) */
@@ -2547,11 +2554,12 @@ function setupStrip(c) {
       stripBrkReg = { steps: [], snap: snapped };
       for (var it2 = 0; it2 < 3; it2++) {
         G2 = sampleStrip(Hs); mxNormalize(G2);
-        var r2 = tplRegister(mxInk, [false], it2 ? [8, 12] : [14, snapped ? 22 : 40]); /* bordo davanti trovato: meno di mezza riga di gioco, niente salti di una riga intera */ /* in orizzontale gli angoli bastano: una colonna intera di errore no */
+        var r2 = tplRegister(mxInk, [false], it2 ? [8, 12] : [14, 22]); /* gli angoli neri stanno sul cartoncino: meno di mezza riga di gioco, niente salti di una riga intera (anche se il bordo davanti è piegato) */ /* in orizzontale gli angoli bastano: una colonna intera di errore no */
         stripBrkReg.steps.push([r2.dx, r2.dy, r2.sy, +r2.ratio.toFixed(2)]);
         if (!(r2.ratio > 1.2) || (!r2.dx && !r2.dy && r2.sy == 1)) break;
         Hs = matMul3(Hs, [1, 0, r2.dx, 0, r2.sy, SV / 2 - SV / 2 * r2.sy + r2.dy, 0, 0, 1]);
       }
+      var Hb = stripBend(Hs); if (Hb) { Hs = Hb; stripBrkReg.bend = Hb.bend; stripBrkReg.pts = Hb.bendPts; stripBrkReg.c = Hb.bendC; }
       G2 = sampleStrip(Hs); mxNormalize(G2); bo = tplBlobOrient(mxInk);
       c = [[0, 0], [SU, 0], [SU, SV], [0, SV]].map(function (k) { return proj(Hs, k[0], k[1]); });
       rr = { dx: 0, dy: 0, sy: 1, s: Math.max(sN, sF), ratio: r.ratio, strict: true };
@@ -2707,7 +2715,8 @@ function mxRead(G) {
     else { raw[cl.j][cl.k] = true; rawShape[cl.j][cl.k] = sh; }
   });
   /* matrice stampata: decide l'interno delle forme del modello, non le macchie */
-  if (MX.tpl) { raw = tplCells(ink); for (j = 0; j < 4; j++) for (k = 0; k < 16; k++) rawShape[j][k] = raw[j][k] ? L.drums[j].shape : null; }
+  if (MX.tpl) { raw = tplCells(ink);
+    for (j = 0; j < 4; j++) for (k = 0; k < 16; k++) rawShape[j][k] = raw[j][k] ? L.drums[j].shape : null; }
   /* caselle toccate da una macchia enorme: restano come erano finché la mano o l'ombra non se ne va */
   if (nBigC) {
     var cnt = [], minPx = cellA * .04;
@@ -2891,16 +2900,17 @@ function tplCells(ink, blocked) {
   var g = MX.g, th = .25 - S.sens * .07, raw = [], fills = [], half = .39, edge = tplEdgeMask(ink, th);
   for (var j = 0; j < 4; j++) {
     raw.push(new Array(16).fill(false)); fills.push(new Float32Array(16));
-    var v0 = g.vs[j] + (g.vs[j + 1] - g.vs[j]) * (.5 - half), v1 = g.vs[j] + (g.vs[j + 1] - g.vs[j]) * (.5 + half), need = TPL_AREA[L.drums[j].shape] * (.45 + S.sens * -.1);
+    var v0b = g.vs[j] + (g.vs[j + 1] - g.vs[j]) * (.5 - half), v1b = g.vs[j] + (g.vs[j + 1] - g.vs[j]) * (.5 + half), need = TPL_AREA[L.drums[j].shape] * (.45 + S.sens * -.1);
     for (var k = 0; k < 16; k++) {
-      var u0 = g.us[k] + (g.us[k + 1] - g.us[k]) * (.5 - half), u1 = g.us[k] + (g.us[k + 1] - g.us[k]) * (.5 + half), dark = 0, n = 0, nx = 0;
+      var lx = 0, ly = 0, v0 = v0b + ly, v1 = v1b + ly;
+      var u0 = g.us[k] + (g.us[k + 1] - g.us[k]) * (.5 - half) + lx, u1 = g.us[k] + (g.us[k + 1] - g.us[k]) * (.5 + half) + lx, dark = 0, n = 0, nx = 0;
       for (var v = Math.max(0, Math.round(v0)); v < Math.min(SV, Math.round(v1)); v++) for (var u = Math.max(0, Math.round(u0)); u < Math.min(SU, Math.round(u1)); u++) { n++; var ii = v * SU + u; if (stripExcl && stripExcl[ii]) { nx++; continue; } if (ink[ii] > th && !edge[ii]) dark++; }
       var mm2 = n ? dark / n * Math.pow(TPL.cell * half * 2, 2) : 0;
       /* angolo strappato: la parte di casella che manca non conta, la soglia scende in proporzione (fino a metà) */
       var needK = need * Math.max(.5, 1 - nx / Math.max(1, n));
       /* contrasto forma/contorno: un simbolo pieno è scuro dentro la sua forma e chiaro intorno;
          l'ombra o il bordo morbido di un angolo strappato copre dentro e fuori allo stesso modo */
-      var ct = tplContrast(ink, (g.us[k] + g.us[k + 1]) / 2, (g.vs[j] + g.vs[j + 1]) / 2, j, edge);
+      var ct = tplContrast(ink, (g.us[k] + g.us[k + 1]) / 2 + lx, (g.vs[j] + g.vs[j + 1]) / 2 + ly, j, edge);
       cdbg.push(ct);
       var okC = ct.inn >= .6 && ct.inn - ct.out > .22;
       /* v11.2: forma appoggiata un po' fuori centro (bambini, magneti, lente): se c'è abbastanza nero ma il contrasto non basta,
@@ -2908,7 +2918,7 @@ function tplCells(ink, blocked) {
       if (!okC && mm2 >= needK) {
         var pu = (g.us[k + 1] - g.us[k]) / 8, pv = (g.vs[j + 1] - g.vs[j]) / 8;
         for (var oy = -1; oy <= 1 && !okC; oy++) for (var ox = -1; ox <= 1 && !okC; ox++) { if (!ox && !oy) continue;
-          var c2 = tplContrast(ink, (g.us[k] + g.us[k + 1]) / 2 + ox * pu, (g.vs[j] + g.vs[j + 1]) / 2 + oy * pv, j, edge);
+          var c2 = tplContrast(ink, (g.us[k] + g.us[k + 1]) / 2 + lx + ox * pu, (g.vs[j] + g.vs[j + 1]) / 2 + ly + oy * pv, j, edge);
           if (c2.inn >= .65 && c2.out < .15 && c2.inn - c2.out > .3) { okC = true; ct = c2; } } /* più severo: niente ombre ai bordi */
       }
       fills[j][k] = Math.min(1, mm2 / (needK / .45)) * (okC ? 1 : .5); raw[j][k] = mm2 >= needK && okC;
@@ -2950,11 +2960,61 @@ function stripPt(u, v) { return proj(strip.H, u, v); }
 var readTimes = [], lastDetect = 0, readMs = 0, fullSig = '';
 /* v9.1 · aggancio più rapido: il foglio si cerca ogni 120 ms (prima 300) e basta vederlo 2 volte fermo (prima 3) */
 var SHEET_TRY_MS = 120, SHEET_CONFIRM = 2;
-var stripPending = false;
+var stripPending = false, lastLiveReg = 0;
+/* v11.2 · matrice cambiata o spostata dentro i suoi angoli: ogni mezzo secondo riaggancio il modello stampato con una piccola
+   ricerca (spostamento + altezza). Così un cartoncino nuovo, infilato qualche mm più in là, si legge subito giusto */
+/* v11.2 · cartoncino della matrice leggermente piegato: la lente è già tolta, quindi se il bordo davanti della carta (grigia
+   sulla base bianca) non è dritto è la carta che si è deformata. Misuro quanto si sposta il bordo lungo la matrice (24 punti),
+   tolgo i punti strani, ci passo una curva morbida (2º grado) e sposto in verticale tutte le righe di quel tanto */
+function stripBend(Hs) {
+  if (!img) return null;
+  var d = img.data, IW = img.width, IH = img.height, H0 = Array.prototype.slice.call(Hs); H0.lo = Hs.lo; H0.li = Hs.li; if (Hs.wu) H0.wu = Hs.wu;
+  function lum(u, v) { var p = proj(H0, u, v), x = p[0] | 0, y = p[1] | 0; if (x < 0 || y < 0 || x >= IW || y >= IH) return -1; var i = (y * IW + x) * 4; return d[i] * .3 + d[i + 1] * .59 + d[i + 2] * .11; }
+  /* bordo davanti = il lato della finestra più in basso nell'immagine */
+  var vE = proj(H0, SU / 2, SV)[1] > proj(H0, SU / 2, 0)[1] ? SV : 0, out = vE ? 1 : -1, T = Math.round(SV * .2), P = [];
+  for (var n = 2; n < 23; n++) { var u = SU * n / 24, best = null; /* le punte hanno gli angoli neri e i magneti: le salto */
+    for (var t = -T; t <= T; t++) { var fo = 0, fi = 0, ok = true;
+      for (var k = 2; k <= 5; k++) { var a = lum(u, vE + t + out * k), b = lum(u, vE + t - out * k); if (a < 0 || b < 0) { ok = false; break; } fo += a; fi += b; }
+      if (!ok || fi / 4 < 90) continue; var e = (fo - fi) / 4 - Math.abs(t) * .05; if (!best || e > best.e) best = { e: e, t: t }; }
+    if (best && best.e > 8) P.push([u, best.t]); }
+  /* via i punti che saltano rispetto ai vicini (forme nere attaccate al bordo, riflessi) */
+  P = P.filter(function (p, i) { var nb = [P[Math.max(0, i - 1)][1], P[Math.min(P.length - 1, i + 1)][1], P[Math.max(0, i - 2)][1], P[Math.min(P.length - 1, i + 2)][1]].sort(function (a, b) { return a - b; }); return Math.abs(p[1] - (nb[1] + nb[2]) / 2) <= 4; });
+  if (P.length < 12) return null;
+  function fit(Q) { /* curva di 3º grado (anche piegature a S) ai minimi quadrati */
+    var N = 4, M = [], i, j, r; for (i = 0; i < N; i++) { M.push([]); for (j = 0; j <= N; j++) M[i].push(0); }
+    Q.forEach(function (p) { var x = p[0] / SU - .5, f = [1, x, x * x, x * x * x]; for (i = 0; i < N; i++) { M[i][N] += f[i] * p[1]; for (j = 0; j < N; j++) M[i][j] += f[i] * f[j]; } });
+    for (i = 0; i < N; i++) { var pv = i; for (r = i + 1; r < N; r++) if (Math.abs(M[r][i]) > Math.abs(M[pv][i])) pv = r; var tm = M[i]; M[i] = M[pv]; M[pv] = tm; if (Math.abs(M[i][i]) < 1e-12) return null;
+      for (r = 0; r < N; r++) if (r != i) { var f2 = M[r][i] / M[i][i]; for (j = i; j <= N; j++) M[r][j] -= f2 * M[i][j]; } }
+    return M.map(function (row, k) { return row[N] / row[k]; }); }
+  function ev(c, u) { var x = u / SU - .5; return c[0] + c[1] * x + c[2] * x * x + c[3] * x * x * x; }
+  var c = fit(P); if (!c) return null;
+  var r = P.map(function (p) { return Math.abs(p[1] - ev(c, p[0])); }), lim = Math.max(2, r.slice().sort(function (a, b) { return a - b; })[Math.floor(r.length * .7)] * 2);
+  var Q = P.filter(function (p, i) { return r[i] <= lim; }); if (Q.length < 10) return null; c = fit(Q); if (!c) return null;
+  /* la parte "dritta" (spostamento e pendenza) la lascia alla griglia: tengo solo la curva, e solo se si vede davvero */
+  /* quanto si piega oltre una retta: massimo scarto tra la curva e la retta per i suoi estremi */
+  var e0 = ev(c, 0), e1 = ev(c, SU), bow = 0; for (var uu = 0; uu <= SU; uu += SU / 32) { var dv = ev(c, uu) - (e0 + (e1 - e0) * uu / SU); if (Math.abs(dv) > Math.abs(bow)) bow = dv; }
+  if (Math.abs(bow) < 4 || Math.abs(bow) > SV * .2) return null; /* sotto i 4 px (di 200) non serve: niente correzioni a vuoto */
+  var Hn = H0.slice(); Hn.lo = H0.lo; Hn.li = H0.li; if (H0.wu) Hn.wu = H0.wu;
+  var c1 = c[1], c2 = c[2], c3 = c[3], uA = Q[0][0], uB = Q[Q.length - 1][0]; Hn.wv = function (u, v) { var x = Math.max(uA, Math.min(uB, u)) / SU - .5; /* fuori dai punti misurati non allungo la curva */ return v + c2 * (x * x - 1 / 12) + c3 * (x * x * x - .15 * x); }; /* solo la curva: spostamento e pendenza li danno gli angoli neri e la griglia */
+  Hn.bend = +bow.toFixed(1); Hn.bendPts = P.map(function (p) { return [Math.round(p[0]), p[1]]; }); Hn.bendC = c.map(function (v) { return +v.toFixed(1); });
+  return Hn;
+}
+function stripLiveReg() {
+  if (!strip || !strip.tpl || !MX || !MX.tpl || MX.hand || S.freeze || (strip.H && strip.H.wu)) return;
+  var r = tplRegister(mxInk, [false], [6, 10]); if (!r || (!r.dx && !r.dy && r.sy == 1)) return;
+  var regI = tplRegInk(mxInk), s0 = tplScore(regI, 0, 0, 1, false, false, tplFilled(mxInk, 0, 0, 1, false));
+  if (!(r.s > s0 * 1.08)) return; /* meglio solo se davvero meglio: niente tremolio */
+  var off = strip.live || (strip.live = { dx: 0, dy: 0 });
+  if (Math.abs(off.dx + r.dx) > SU / 16 * .7 || Math.abs(off.dy + r.dy) > SV / 4 * .7) return; /* mai più di 2/3 di casella dall'aggancio */
+  off.dx += r.dx; off.dy += r.dy;
+  strip.H = matMul3(strip.H, [1, 0, r.dx, 0, r.sy, SV / 2 - SV / 2 * r.sy + r.dy, 0, 0, 1]);
+  strip.c = [[0, 0], [SU, 0], [SU, SV], [0, SV]].map(function (k) { return proj(strip.H, k[0], k[1]); });
+  readStrip();
+}
 function readLoop() {
   var t0 = performance.now();
   if (stripPending) { /* v7: la matrice si legge in un giro a parte sulla stessa immagine: due lavori corti invece di uno lungo, la musica passa in mezzo */
-    stripPending = false; if (strip && img) { lastStripRead = t0; readStrip(); }
+    stripPending = false; if (strip && img) { lastStripRead = t0; readStrip(); if (t0 - lastLiveReg > 500) { lastLiveReg = t0; stripLiveReg(); } }
     setTimeout(readLoop, Math.max(50, Math.min(200, readMs * 1.4))); return;
   }
   if (grab()) {
@@ -3017,7 +3077,7 @@ function readLoop() {
       autoOrient();
       if (H) readSheet();
       if (strip && source == 'image') readStrip();
-      else if (strip && t0 - lastStripRead > 100) stripPending = true; /* v9.1: matrice ~10 volte al secondo (prima 5), nel giro subito dopo */
+      else if (strip && t0 - lastStripRead > 50) stripPending = true; /* v11.2: matrice ~20 volte al secondo (cambio del cartoncino subito letto) */
       /* v6: pulsantiera non letta */ /* striscia comandi sotto il foglio: la trovo con lo stesso piano dell'A4 */
     } else {
       if (!H || t0 - lastDetect > (source == 'image' ? 2000 : 350)) { detect(); lastDetect = t0; }
@@ -3035,6 +3095,7 @@ function readLoop() {
   setTimeout(readLoop, stripPending ? 8 : source == 'image' ? 250 : hunting ? 15 : Math.max(50, Math.min(200, readMs * 1.4)));
 }
 function updateChips() {
+  var bpc = $('bPhotoCorners'); if (bpc) { var hp = source != 'image'; if (bpc.hidden != hp) bpc.hidden = hp; }
   if (S.mode == 'sheet') {
     var cs = $('chipMk'); cs.className = 'chip ' + (H && (strip || S.full) ? 'ok' : H || strip ? 'warn' : 'bad');
     if (S.full) { cs.lastChild.textContent = H ? 'foto = A4 intero ✓' : 'carica una foto'; } else
@@ -4635,10 +4696,11 @@ function demoPick(photo) {
     $('dpNone').onclick = function () { if (dpPhoto) return dpApplyPhoto(-1); $('demoPick').hidden = true; preNew(-1); };
     $('dpBack').onclick = function () { $('dpStep2').hidden = true; $('dpStep1').hidden = false; };
     $('dpClose').onclick = function () { $('demoPick').hidden = true; };
+    $('dpCorners').onclick = function () { $('demoPick').hidden = true; dpPhoto = false; manStart('sheet'); };
     $('demoPick').onclick = function (e) { if (e.target == this) this.hidden = true; };
   }
   dpFill();
-  $('dpStep1').hidden = dpPhoto; $('dpStep2').hidden = !dpPhoto; $('dpBack').hidden = dpPhoto;
+  $('dpStep1').hidden = dpPhoto; $('dpStep2').hidden = !dpPhoto; $('dpBack').hidden = dpPhoto; $('dpCorners').hidden = !dpPhoto;
   $('dpTitle2').textContent = dpPhoto ? 'Scegli la matrice per la foto' : 'Nuovo foglio bianco';
   $('dpHint2').textContent = dpPhoto ? 'Il ritmo da suonare insieme al disegno della foto (poi lo puoi cambiare nella matrice)' : 'Scegli il beat di partenza (poi puoi cambiarlo nella matrice)';
   $('demoPick').hidden = false;
@@ -4788,7 +4850,7 @@ function buildUI() {
   $('bFind').onclick = function () { manualPts = null; manClear(); findSheet(); logEvent('cerco di nuovo foglio A4 e matrice'); };
   $('bFindSheet').onclick = function () { manualPts = null; manClear('sheet'); findSheetOnly(); logEvent('cerco di nuovo solo il foglio A4'); };
   $('bFindStrip').onclick = function () { S.patOverride = false; manClear('strip'); findStripOnly(); logEvent('cerco di nuovo solo la matrice'); };
-  $('bCorners').onclick = function () { manStart('strip'); }; $('bCornersA4').onclick = function () { manStart('sheet'); }; $('bFsCorners').onclick = function (e) { e.stopPropagation(); manStart('strip'); }; $('bFsCornersA4').onclick = function (e) { e.stopPropagation(); manStart('sheet'); };
+  $('bCorners').onclick = function () { manStart('strip'); }; $('bPhotoCorners').onclick = function () { manStart('sheet'); }; $('bCornersA4').onclick = function () { manStart('sheet'); }; $('bFsCorners').onclick = function (e) { e.stopPropagation(); manStart('strip'); }; $('bFsCornersA4').onclick = function (e) { e.stopPropagation(); manStart('sheet'); };
   $('bRot').onclick = function () { rotManual = true; rot180 = !rot180; if (sheetCorners) setSheetH(sheetCorners); };
   var ctlPick = null, CTL_KEYS = ['play', 'restart', 'speed'], CTL_NAMES = ['START · STOP', 'RESTART', 'SPEED (centro del disco)'];
   $('bCtl').onclick = function () {
@@ -6413,7 +6475,7 @@ window.LETTORE = { S: S, BRK: BRK, MAN: MAN, get manualPts() { return manualPts;
       <h3 id="dpTitle2">Nuovo foglio bianco</h3>
       <h4 id="dpHint2">Scegli il beat di partenza (poi puoi cambiarlo nella matrice)</h4>
       <div class="dpgrid dpb" id="dpBeats"></div>
-      <div class="dpgo"><button class="dpback" id="dpBack">← Indietro</button><button class="dpback" id="dpNone">Senza percussioni</button></div>
+      <div class="dpgo"><button class="dpback" id="dpBack">← Indietro</button><button class="dpback" id="dpNone">Senza percussioni</button><button class="dpback" id="dpCorners" hidden title="La foto ha il prototipo intero: clicca tu i 4 angoli del foglio A4, la matrice viene letta dalla foto">⌜⌟ Segna gli angoli del foglio A4</button></div>
     </div>
   </div>
 </div>
